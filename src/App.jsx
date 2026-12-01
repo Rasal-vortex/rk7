@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Link,
   NavLink,
@@ -31,6 +32,21 @@ import {
   Trash2,
 } from "lucide-react";
 import { readData, writeData, ADMIN_EMAIL, ADMIN_PASSWORD } from "./data";
+import SmoothScroll, { useLenisControl } from "./motion/SmoothScroll";
+import GlyphPortal from "./motion/GlyphPortal";
+import ScrollServiceDeck from "./motion/ScrollServiceDeck";
+import {
+  ParallaxFrame,
+  Reveal,
+  ScrollFade,
+  ScrollShift,
+  SplitWords,
+  Stagger,
+  StaggerItem,
+  InlineError,
+} from "./motion/Motion";
+
+const MotionLink = motion.create(Link);
 
 const PHONE = "+91 8606 101 333",
   EMAIL = "vortexglobaltechnologies.in@gmail.com",
@@ -66,19 +82,41 @@ function Button({ to, children, variant = "dark", className = "", ...props }) {
 }
 function SectionTitle({ eyebrow, title, copy, light = false }) {
   return (
-    <div className={`section-title ${light ? "light" : ""}`}>
+    <Reveal as="div" className={`section-title ${light ? "light" : ""}`}>
       <span className="eyebrow">{eyebrow}</span>
-      <h2>{title}</h2>
+      <SplitWords as="h2">{title}</SplitWords>
       {copy && <p>{copy}</p>}
-    </div>
+    </Reveal>
   );
 }
-function Notice({ message, onClose }) {
+function Notice({ message, onClose, animated = false }) {
+  const reduced = useReducedMotion();
   useEffect(() => {
     if (!message) return;
     const t = setTimeout(onClose, 3400);
     return () => clearTimeout(t);
   }, [message]);
+  if (animated && !reduced) {
+    return (
+      <AnimatePresence>
+        {message && (
+          <motion.div
+            className="toast"
+            initial={{ opacity: 0, y: 16 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            transition={{ duration: 0.24 }}
+          >
+            <Check size={17} />
+            {message}
+            <button onClick={onClose}>
+              <X size={16} />
+            </button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    );
+  }
   return message ? (
     <div className="toast">
       <Check size={17} />
@@ -91,9 +129,16 @@ function Notice({ message, onClose }) {
 }
 function Header() {
   const [open, setOpen] = useState(false);
+  const { stop, start } = useLenisControl();
   const loc = useLocation();
   useEffect(() => setOpen(false), [loc]);
+  useEffect(() => {
+    if (open) stop();
+    else start();
+    return () => start();
+  }, [open, stop, start]);
   const links = [
+    ["Home", "/"],
     ["About", "/about"],
     ["Construction", "/construction"],
     ["Events", "/events"],
@@ -101,7 +146,7 @@ function Header() {
     ["Gallery", "/gallery"],
   ];
   return (
-    <header className="site-header">
+    <header className={`site-header${loc.pathname === "/" ? " site-header-overlay" : ""}`}>
       <Link to="/" className="brand">
         <img className="brand-logo" src="/RK7-1-Photoroom.png" alt="RK7" />
       </Link>
@@ -128,8 +173,8 @@ function Header() {
 function Footer() {
   return (
     <footer className="footer">
-      <div className="footer-top">
-        <div>
+      <Stagger as="div" className="footer-top">
+        <StaggerItem as="div">
           <Link to="/" className="brand footer-brand">
             <img className="brand-logo" src="/RK7-1-Photoroom.png" alt="RK7" />
           </Link>
@@ -138,16 +183,16 @@ function Footer() {
             <br />
             Let’s build something that lasts.
           </p>
-        </div>
-        <div>
+        </StaggerItem>
+        <StaggerItem as="div">
           <span className="footer-label">Explore</span>
           <Link to="/about">Our story</Link>
           <Link to="/construction">Construction</Link>
           <Link to="/events">Event management</Link>
           <Link to="/tools">Tool rentals</Link>
           <Link to="/gallery">Selected work</Link>
-        </div>
-        <div>
+        </StaggerItem>
+        <StaggerItem as="div">
           <span className="footer-label">Get in touch</span>
           <a href={`tel:${PHONE}`}>{PHONE}</a>
           <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
@@ -156,8 +201,8 @@ function Footer() {
             <br />
             Kerala, India
           </span>
-        </div>
-        <div>
+        </StaggerItem>
+        <StaggerItem as="div">
           <span className="footer-label">A note from our team</span>
           <p>
             Tell us what you’re planning.
@@ -167,8 +212,8 @@ function Footer() {
           <Button to="/contact" variant="line">
             Start a conversation <ArrowRight size={15} />
           </Button>
-        </div>
-      </div>
+        </StaggerItem>
+      </Stagger>
       <div className="footer-bottom">
         <span>© 2026 RK7. Made with care in Kerala.</span>
         <Link to="/admin/login">Team access</Link>
@@ -179,7 +224,7 @@ function Footer() {
 }
 function PublicLayout() {
   return (
-    <>
+    <SmoothScroll>
       <Header />
       <main>
         <Routes>
@@ -198,60 +243,67 @@ function PublicLayout() {
         </Routes>
       </main>
       <Footer />
-    </>
+    </SmoothScroll>
   );
 }
 function Home() {
+  const heroRef = useRef(null);
   const [services] = useStore("services"),
-    [gallery] = useStore("gallery"),
-    [reviews] = useStore("reviews");
-  const featured = gallery.filter((x) => x.published).slice(0, 3),
-    approved = reviews.filter((x) => x.status === "Approved");
+    [gallery] = useStore("gallery");
+  const featured = gallery.filter((x) => x.published).slice(0, 3);
   return (
     <>
-      <section className="hero">
-        <img
+      <section className="hero" ref={heroRef}>
+        <ParallaxFrame
           className="hero-image"
           src={photo("photo-1600607687939-ce8a6c25118c")}
           alt="Sunlit contemporary home"
+          hero
         />
         <div className="hero-shade" />
-        <div className="hero-content">
-          <span className="eyebrow">A local team. A lasting difference.</span>
-          <h1>
+        <ScrollFade targetRef={heroRef} className="hero-content">
+          <Reveal as="span" className="eyebrow" delay={0.05}>A local team. A lasting difference.</Reveal>
+          <SplitWords as="h1" trigger="load">
             Built with care.
             <br />
             <em>Made to matter.</em>
-          </h1>
-          <p>
+          </SplitWords>
+          <Reveal as="p" delay={0.24}>
             From foundations to celebrations, RK7 brings skilled people and
             thoughtful planning to the work that shapes your life.
-          </p>
-          <div className="hero-actions">
+          </Reveal>
+          <Reveal as="div" className="hero-actions" delay={0.38}>
             <Button to="/construction">
               Explore our services <ArrowUpRight size={16} />
             </Button>
             <Button to="/contact" variant="line">
               Talk to our team
             </Button>
-          </div>
-        </div>
-        <div className="hero-foot">
+          </Reveal>
+        </ScrollFade>
+        <Reveal as="div" className="hero-foot" delay={0.5}>
           <span>MANJERI, KERALA · EST. WITH PURPOSE</span>
           <a href="#intro">
             SCROLL TO EXPLORE <ArrowDownRight size={15} />
           </a>
-        </div>
+        </Reveal>
       </section>
+      <div className="services-marquee" aria-label="Construction · Event Management · Tool Rentals">
+        <div className="services-marquee-track" aria-hidden="true">
+          {Array.from({ length: 4 }, (_, index) => (
+            <span key={index}>Construction · Event Management · Tool Rentals</span>
+          ))}
+        </div>
+      </div>
       <section className="intro section" id="intro">
-        <div className="intro-label">
+        <Reveal as="div" className="intro-label" delay={0.02}>
           <span className="eyebrow">01 / A little about us</span>
           <span className="vertical-note">PEOPLE FIRST. ALWAYS.</span>
-        </div>
-        <div className="intro-copy">
-          <h2>
+        </Reveal>
+        <Reveal as="div" className="intro-copy" delay={0.12}>
+          <SplitWords as="h2">
             We believe good work should feel <em>personal.</em>
-          </h2>
+          </SplitWords>
           <p>
             RK7 is a hands-on team serving our community across construction,
             event management and tool rentals. We bring clear communication,
@@ -260,14 +312,16 @@ function Home() {
           <Link className="text-link" to="/about">
             Get to know us <ArrowRight size={17} />
           </Link>
-        </div>
-        <div className="intro-photo">
-          <img
+        </Reveal>
+        <Reveal as="div" className="intro-photo" delay={0.22}>
+          <ParallaxFrame
             src={photo("photo-1504307651254-35680f356dfd", 900)}
             alt="Construction team at work"
+            loading="lazy"
+            decoding="async"
           />
           <span>Good work. Good people.</span>
-        </div>
+        </Reveal>
       </section>
       <section className="services-section section">
         <div className="services-heading">
@@ -288,73 +342,44 @@ function Home() {
             THOUGHTFUL DELIVERY
           </span>
         </div>
-        <div className="service-grid">
-          {services
-            .filter((s) => s.published)
-            .map((s, i) => (
-              <Link
-                className="service-card"
-                to={
-                  s.id === "events"
-                    ? "/events"
-                    : s.id === "tools"
-                      ? "/tools"
-                      : "/construction"
-                }
-                key={s.id}
-              >
-                <div className="service-image">
-                  <img src={s.image} alt={s.title} />
-                  <span className="service-index">0{i + 1}</span>
-                </div>
-                <div className="service-info">
-                  <div>
-                    <span className="eyebrow">{s.eyebrow}</span>
-                    <h3>{s.title}</h3>
-                    <p>{s.description}</p>
-                  </div>
-                  <span className="round-arrow">
-                    <ArrowUpRight size={18} />
-                  </span>
-                </div>
-              </Link>
-            ))}
-        </div>
+        <ScrollServiceDeck cards={services.filter((service) => service.published)} />
       </section>
       <section className="why-section">
         <div className="why-image">
-          <img
+          <ParallaxFrame
             src={photo("photo-1600585154340-be6161a56a0c", 1200)}
             alt="A finished RK7 home"
+            loading="lazy"
+            decoding="async"
           />
           <span className="photo-caption">MADE WITH CARE IN MALAPPURAM</span>
         </div>
         <div className="why-copy">
           <span className="eyebrow">03 / Why RK7</span>
-          <h2>
+          <SplitWords as="h2">
             Good things happen when people <em>care.</em>
-          </h2>
+          </SplitWords>
           <p>
             We take your plans personally. That means showing up, saying what we
             mean and paying attention to the little things that make all the
             difference.
           </p>
-          <div className="value-list">
-            <div>
+          <Stagger as="div" className="value-list">
+            <StaggerItem as="div">
               <span>01</span>
               <div>
                 <h4>People you can reach</h4>
                 <p>Clear answers and a real person at the other end.</p>
               </div>
-            </div>
-            <div>
+            </StaggerItem>
+            <StaggerItem as="div">
               <span>02</span>
               <div>
                 <h4>Care in every detail</h4>
                 <p>Thoughtful work from the first conversation to handover.</p>
               </div>
-            </div>
-            <div>
+            </StaggerItem>
+            <StaggerItem as="div">
               <span>03</span>
               <div>
                 <h4>Rooted in our community</h4>
@@ -363,8 +388,8 @@ function Home() {
                   behind.
                 </p>
               </div>
-            </div>
-          </div>
+            </StaggerItem>
+          </Stagger>
           <Link to="/about" className="text-link">
             How we work <ArrowRight size={17} />
           </Link>
@@ -386,14 +411,15 @@ function Home() {
             View all projects <ArrowRight size={17} />
           </Link>
         </div>
-        <div className="work-grid">
+        <Stagger as="div" className="work-grid">
           {featured.map((item, i) => (
-            <Link
+            <StaggerItem
+              as={MotionLink}
               to="/gallery"
               className={`work-item work-item-${i + 1}`}
               key={item.id}
             >
-              <img src={item.image} alt={item.title} />
+              <ParallaxFrame src={item.image} alt={item.title} loading="lazy" decoding="async" />
               <div>
                 <span>{item.category} · 2026</span>
                 <h3>{item.title}</h3>
@@ -401,38 +427,9 @@ function Home() {
               <span className="work-arrow">
                 <ArrowUpRight size={18} />
               </span>
-            </Link>
+            </StaggerItem>
           ))}
-        </div>
-      </section>
-      <section className="review-section">
-        <div className="review-left">
-          <span className="eyebrow">05 / Kind words</span>
-          <h2>
-            It means a lot
-            <br />
-            when you <em>tell us.</em>
-          </h2>
-          <Link className="text-link" to="/review">
-            Share your experience <ArrowRight size={17} />
-          </Link>
-        </div>
-        <div className="review-list">
-          {approved.slice(0, 2).map((r) => (
-            <article className="quote-card" key={r.id}>
-              <div className="stars">
-                {Array.from({ length: r.rating }, (_, i) => (
-                  <Star key={i} size={15} fill="currentColor" />
-                ))}
-              </div>
-              <blockquote>“{r.review}”</blockquote>
-              <div className="quote-author">
-                <span>{r.name}</span>
-                <span>{r.service}</span>
-              </div>
-            </article>
-          ))}
-        </div>
+        </Stagger>
       </section>
       <ContactBand />
     </>
@@ -440,20 +437,38 @@ function Home() {
 }
 function ContactBand() {
   return (
-    <section className="contact-band">
-      <div>
-        <span className="eyebrow">Have a plan in mind?</span>
-        <h2>
-          Let’s make a good
-          <br />
-          <em>start together.</em>
-        </h2>
-      </div>
-      <Button to="/contact" variant="light">
-        Tell us about it <ArrowUpRight size={16} />
-      </Button>
-      <span className="band-mark">RK7</span>
-    </section>
+    <GlyphPortal
+      className="rk7-contact-portal"
+      word="RK7"
+      fontFamily='"Manrope", Arial, sans-serif'
+      fontWeight={800}
+      interactive={false}
+      scrollLength={2.4}
+      enterLabel=""
+      style={{
+        "--gp-paper": "#172c40",
+        "--gp-ink": "#d4e278",
+        "--gp-field": "radial-gradient(circle at 18% 8%, rgba(119,190,245,.42), transparent 34%), radial-gradient(circle at 82% 20%, rgba(212,226,120,.14), transparent 28%), linear-gradient(135deg,#0877c9 0%,#1464a5 48%,#0a4a7a 100%)",
+        "--gp-foreground": "#f5f5ef",
+      }}
+      front={
+        <div className="rk7-portal-opening">
+          <div>
+            <span className="eyebrow">Have a plan in mind?</span>
+            <h2>
+              Let’s make a good
+              <br />
+              <em>start together.</em>
+            </h2>
+          </div>
+          <Button to="/contact" variant="light">
+            Tell us about it <ArrowUpRight size={16} />
+          </Button>
+        </div>
+      }
+    >
+      <ContactPage portal />
+    </GlyphPortal>
   );
 }
 function About() {
@@ -471,11 +486,11 @@ function About() {
         image={photo("photo-1600607687939-ce8a6c25118c")}
       />
       <section className="about-story section">
-        <div className="eyebrow">OUR STORY</div>
-        <div>
-          <h2>
+        <Reveal as="div" className="eyebrow">OUR STORY</Reveal>
+        <Reveal as="div" delay={0.1}>
+          <SplitWords as="h2">
             A local team with a simple idea: <em>care about the outcome.</em>
-          </h2>
+          </SplitWords>
           <p>
             RK7 brings together construction, event management and tool rental
             under one roof. We started with a belief that reliable service is
@@ -486,16 +501,18 @@ function About() {
             Based in Manjeri, we work across Malappuram and beyond, helping
             families, businesses and community groups bring their plans to life.
           </p>
-        </div>
+        </Reveal>
       </section>
       <section className="vision-section">
-        <img
+        <ParallaxFrame
           src={photo("photo-1517248135467-4c7edcad34c4", 1200)}
           alt="A beautifully prepared gathering"
+          loading="lazy"
+          decoding="async"
         />
-        <div>
+        <Reveal as="div">
           <span className="eyebrow">OUR VISION</span>
-          <h2>To be the team you’re glad you called.</h2>
+          <SplitWords as="h2">To be the team you’re glad you called.</SplitWords>
           <p>
             We want every project and gathering to feel considered, every
             customer to feel heard, and every piece of work to reflect the care
@@ -504,54 +521,55 @@ function About() {
           <Button to="/contact" variant="light">
             Meet our team <ArrowRight size={16} />
           </Button>
-        </div>
+        </Reveal>
       </section>
       <section className="about-values section">
         <SectionTitle
           eyebrow="WHAT MAKES RK7 RELIABLE"
           title="The way we work is the promise."
         />
-        <div className="values-grid">
-          <div>
+        <Stagger as="div" className="values-grid">
+          <StaggerItem as="div">
             <ShieldCheck />
             <h3>We keep our word</h3>
             <p>
               Clear expectations, honest updates and follow-through you can
               count on.
             </p>
-          </div>
-          <div>
+          </StaggerItem>
+          <StaggerItem as="div">
             <Wrench />
             <h3>We know our craft</h3>
             <p>
               Skilled hands and practical experience, with pride in the finish.
             </p>
-          </div>
-          <div>
+          </StaggerItem>
+          <StaggerItem as="div">
             <MessageCircle />
             <h3>We listen first</h3>
             <p>
               Your needs shape the plan. We make space for questions at every
               stage.
             </p>
-          </div>
-        </div>
+          </StaggerItem>
+        </Stagger>
       </section>
       <ContactBand />
     </>
   );
 }
 function PageHero({ eyebrow, title, image, copy }) {
+  const heroRef = useRef(null);
   return (
-    <section className="page-hero">
-      <img src={image} alt="" />
+    <section className="page-hero" ref={heroRef}>
+      <ParallaxFrame src={image} alt="" hero />
       <div className="page-hero-shade" />
-      <div>
-        <span className="eyebrow">{eyebrow}</span>
-        <h1>{title}</h1>
-        {copy && <p>{copy}</p>}
-      </div>
-      <span className="page-hero-bottom">RK7 / MANJERI, KERALA</span>
+      <ScrollFade targetRef={heroRef}>
+        <Reveal as="span" className="eyebrow" delay={0.05}>{eyebrow}</Reveal>
+        <SplitWords as="h1" trigger="view">{title}</SplitWords>
+        {copy && <Reveal as="p" delay={0.2}>{copy}</Reveal>}
+      </ScrollFade>
+      <Reveal as="span" className="page-hero-bottom" delay={0.35}>RK7 / MANJERI, KERALA</Reveal>
     </section>
   );
 }
@@ -608,11 +626,11 @@ function LegacyServicePage({ id }) {
         copy={s.description}
       />
       <section className="service-intro section">
-        <div className="eyebrow">MADE FOR YOUR PLANS</div>
-        <div>
-          <h2>
+        <Reveal as="div" className="eyebrow">MADE FOR YOUR PLANS</Reveal>
+        <Reveal as="div" delay={0.1}>
+          <SplitWords as="h2">
             {s.title}, with <em>care at every step.</em>
-          </h2>
+          </SplitWords>
           <p>{s.content}</p>
           <p>
             We begin with a conversation, shape a clear plan together, then take
@@ -621,26 +639,26 @@ function LegacyServicePage({ id }) {
           <Button to="/contact">
             Tell us what you need <ArrowRight size={16} />
           </Button>
-        </div>
+        </Reveal>
       </section>
       <section className="offering-section">
-        <div>
+        <Reveal as="div">
           <span className="eyebrow">HOW WE CAN HELP</span>
-          <h2>
+          <SplitWords as="h2">
             Made to fit
             <br />
             <em>your occasion.</em>
-          </h2>
-        </div>
-        <div className="offering-list">
+          </SplitWords>
+        </Reveal>
+        <Stagger as="div" className="offering-list">
           {offerings.map((x, i) => (
-            <div key={x}>
+            <StaggerItem as="div" key={x}>
               <span>0{i + 1}</span>
               <h3>{x}</h3>
               <ArrowUpRight size={18} />
-            </div>
+            </StaggerItem>
           ))}
-        </div>
+        </Stagger>
       </section>
       <section className="work-section section">
         <div className="work-heading">
@@ -652,21 +670,22 @@ function LegacyServicePage({ id }) {
             See the gallery <ArrowRight size={16} />
           </Link>
         </div>
-        <div className="work-grid">
+        <Stagger as="div" className="work-grid">
           {imgs.map((g, i) => (
-            <Link
+            <StaggerItem
+              as={MotionLink}
               to="/gallery"
               className={`work-item work-item-${i + 1}`}
               key={g.id}
             >
-              <img src={g.image} alt={g.title} />
+              <ParallaxFrame src={g.image} alt={g.title || `${kind} photo`} loading="lazy" decoding="async" />
               <div>
                 <span>{g.category}</span>
                 <h3>{g.title}</h3>
               </div>
-            </Link>
+            </StaggerItem>
           ))}
-        </div>
+        </Stagger>
       </section>
       <ContactBand />
     </>
@@ -789,18 +808,53 @@ function LegacyToolsPage() {
     </>
   );
 }
-function Modal({ title, onClose, children }) {
-  return (
-    <div className="modal-backdrop" onClick={onClose}>
-      <div className="modal" onClick={(e) => e.stopPropagation()}>
-        <button className="modal-close" onClick={onClose} aria-label="Close">
-          <X />
-        </button>
-        <span className="eyebrow">RK7 / DETAILS</span>
-        <h2>{title}</h2>
-        {children}
-      </div>
+function Modal({ title, onClose, children, animated = false }) {
+  const { stop, start } = useLenisControl();
+  const reduced = useReducedMotion();
+  const shouldAnimate = animated && !reduced;
+  useEffect(() => {
+    if (!shouldAnimate) return undefined;
+    stop();
+    return start;
+  }, [shouldAnimate, stop, start]);
+  const content = (
+    <div className="modal" data-lenis-prevent={shouldAnimate ? "" : undefined} onClick={(e) => e.stopPropagation()}>
+      <button className="modal-close" onClick={onClose} aria-label="Close">
+        <X />
+      </button>
+      <span className="eyebrow">RK7 / DETAILS</span>
+      <h2>{title}</h2>
+      {children}
     </div>
+  );
+  return (
+    shouldAnimate ? (
+      <motion.div
+        className="modal-backdrop"
+        onClick={onClose}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 1 }}
+        exit={{ opacity: 0 }}
+        transition={{ duration: 0.2 }}
+      >
+        <motion.div
+          className="modal"
+          data-lenis-prevent=""
+          onClick={(e) => e.stopPropagation()}
+          initial={{ opacity: 0, scale: 0.96 }}
+          animate={{ opacity: 1, scale: 1 }}
+          exit={{ opacity: 0, scale: 0.96 }}
+          transition={{ duration: 0.2 }}
+        >
+          <button className="modal-close" onClick={onClose} aria-label="Close"><X /></button>
+          <span className="eyebrow">RK7 / DETAILS</span>
+          <h2>{title}</h2>
+          {children}
+        </motion.div>
+      </motion.div>
+    ) : (
+      <div className="modal-backdrop" onClick={onClose}>{content}</div>
+    )
   );
 }
 function GalleryPage() {
@@ -824,7 +878,7 @@ function GalleryPage() {
         image={photo("photo-1464366400600-7168b8af9bc3")}
       />
       <section className="gallery-section section">
-        <div className="gallery-filter">
+        <Reveal as="div" className="gallery-filter">
           {cats.map((c) => (
             <button
               key={c}
@@ -834,15 +888,20 @@ function GalleryPage() {
               {c}
             </button>
           ))}
-        </div>
-        <div className="gallery-grid">
+        </Reveal>
+        <Stagger as="div" className="gallery-grid">
+          <AnimatePresence initial={false} mode="sync">
           {shown.map((g, i) => (
-            <button
+            <StaggerItem
+              as="button"
               key={g.id}
               className={`gallery-tile tile-${(i % 6) + 1}`}
+              layout
+              exit={{ opacity: 0, transition: { duration: 0.18 } }}
+              transition={{ layout: { duration: 0.25 } }}
               onClick={() => setSelected(g)}
             >
-              <img src={g.image} alt={g.title} />
+              <img src={g.image} alt={g.title} loading="lazy" decoding="async" />
               <div>
                 <span>{g.category}</span>
                 <h3>{g.title}</h3>
@@ -850,12 +909,14 @@ function GalleryPage() {
               <span className="tile-open">
                 <ArrowUpRight size={18} />
               </span>
-            </button>
+            </StaggerItem>
           ))}
-        </div>
+          </AnimatePresence>
+        </Stagger>
       </section>
+      <AnimatePresence>
       {selected && (
-        <Modal title={selected.title} onClose={() => setSelected(null)}>
+        <Modal animated key={selected.id} title={selected.title} onClose={() => setSelected(null)}>
           <img
             className="modal-photo"
             src={selected.image}
@@ -865,11 +926,12 @@ function GalleryPage() {
           <p>{selected.description}</p>
         </Modal>
       )}
+      </AnimatePresence>
       <ContactBand />
     </>
   );
 }
-function ContactPage() {
+function ContactPage({ portal = false }) {
   const [notice, setNotice] = useState("");
   const [params] = useState(() => new URLSearchParams(window.location.search));
   const [form, setForm] = useState({
@@ -908,7 +970,7 @@ function ContactPage() {
   }
   return (
     <>
-      <PageHero
+      {!portal && <PageHero
         eyebrow="Start a conversation"
         title={
           <>
@@ -919,9 +981,9 @@ function ContactPage() {
         }
         image={photo("photo-1486406146926-c627a92ad1ab")}
         copy="A project, a celebration or just a question — we’d love to hear from you."
-      />
-      <section className="contact-page section">
-        <div className="contact-details">
+      />}
+      <section className={`contact-page section${portal ? " contact-portal-content" : ""}`}>
+        <Reveal as="div" className="contact-details">
           <span className="eyebrow">WE’RE EASY TO REACH</span>
           <h2>
             Real people.
@@ -966,14 +1028,15 @@ function ContactPage() {
               RK7 is based in Manjeri, serving Malappuram and beyond.
             </small>
           </div>
-        </div>
-        <form className="contact-form form-card" onSubmit={submit} noValidate>
+        </Reveal>
+        <Reveal as="form" className="contact-form form-card" onSubmit={submit} noValidate delay={0.1}>
           <span className="eyebrow">SEND AN ENQUIRY</span>
           <h3>Let’s get the conversation started.</h3>
           <Field
             label="Your name"
             value={form.name}
             error={errors.name}
+            animateError
             onChange={(v) => setForm({ ...form, name: v })}
             placeholder="Name"
           />
@@ -982,6 +1045,7 @@ function ContactPage() {
               label="Phone number"
               value={form.phone}
               error={errors.phone}
+              animateError
               onChange={(v) => setForm({ ...form, phone: v })}
               placeholder="+91"
             />
@@ -989,6 +1053,7 @@ function ContactPage() {
               label="Email (optional)"
               value={form.email}
               error={errors.email}
+              animateError
               onChange={(v) => setForm({ ...form, email: v })}
               placeholder="you@example.com"
             />
@@ -1009,9 +1074,7 @@ function ContactPage() {
                 <option key={s}>{s}</option>
               ))}
             </select>
-            {errors.service && (
-              <small className="error">{errors.service}</small>
-            )}
+            <InlineError>{errors.service}</InlineError>
           </label>
           <label className="field">
             <span>Tell us a little about it</span>
@@ -1021,9 +1084,7 @@ function ContactPage() {
               onChange={(e) => setForm({ ...form, message: e.target.value })}
               placeholder="What are you planning?"
             />
-            {errors.message && (
-              <small className="error">{errors.message}</small>
-            )}
+            <InlineError>{errors.message}</InlineError>
           </label>
           <button className="button button-dark submit-btn">
             Send enquiry <ArrowRight size={16} />
@@ -1031,13 +1092,13 @@ function ContactPage() {
           <p className="form-note">
             Your message is stored in this demo for the RK7 team to review.
           </p>
-        </form>
+        </Reveal>
       </section>
-      <Notice message={notice} onClose={() => setNotice("")} />
+      <Notice animated message={notice} onClose={() => setNotice("")} />
     </>
   );
 }
-function Field({ label, value, onChange, placeholder, error, type = "text" }) {
+function Field({ label, value, onChange, placeholder, error, type = "text", animateError = false }) {
   return (
     <label className="field">
       <span>{label}</span>
@@ -1047,7 +1108,9 @@ function Field({ label, value, onChange, placeholder, error, type = "text" }) {
         onChange={(e) => onChange(e.target.value)}
         placeholder={placeholder}
       />
-      {error && <small className="error">{error}</small>}
+      {animateError ? (
+        <InlineError>{error}</InlineError>
+      ) : error && <small className="error">{error}</small>}
     </label>
   );
 }
@@ -1089,7 +1152,7 @@ function ReviewForm() {
         image={photo("photo-1521737711867-e3b97375f902")}
       />
       <section className="review-form-wrap section">
-        <div>
+        <Reveal as="div">
           <span className="eyebrow">SHARE YOUR EXPERIENCE</span>
           <h2>
             We’d love to hear
@@ -1100,8 +1163,8 @@ function ReviewForm() {
             Thoughtful feedback helps our team grow and helps others find the
             right people for their plans.
           </p>
-        </div>
-        <form className="form-card" onSubmit={submit}>
+        </Reveal>
+        <Reveal as="form" className="form-card" onSubmit={submit} delay={0.1}>
           <Field
             label="Your name"
             value={v.name}
@@ -1145,16 +1208,16 @@ function ReviewForm() {
               placeholder="What stood out to you?"
             />
           </label>
-          {error && <small className="error">{error}</small>}
+          <InlineError>{error}</InlineError>
           <button className="button button-dark">
             Submit review <ArrowRight size={16} />
           </button>
           <p className="form-note">
             Reviews are checked by our team before being shared publicly.
           </p>
-        </form>
+        </Reveal>
       </section>
-      <Notice message={notice} onClose={() => setNotice("")} />
+      <Notice animated message={notice} onClose={() => setNotice("")} />
     </>
   );
 }
@@ -2219,12 +2282,19 @@ function ToolsPage() {
     <>
       <PageHero eyebrow="Tools for the work ahead" title={<>Get the gear.<br/><em>Get on with it.</em></>} image={photo("photo-1504307651254-35680f356dfd")} copy="Reliable equipment, straightforward enquiries and a local team ready to help you find the right fit." />
       <section className="tool-listing section">
-        <div className="listing-head"><div><span className="eyebrow">THE RENTAL SHELF</span><h2>Good tools make<br/><em>good work easier.</em></h2></div><p>Need a hand choosing? Give us a call and we’ll help you work out what’s right.</p></div>
-        <div className="filter-row"><div className="search-box"><Search size={17}/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Find a tool…"/></div></div>
-        <div className="tool-grid">{shown.map(t=><article className="tool-card" key={t.id}><button className="tool-image" onClick={()=>setSelected(t)}><img src={t.image} alt={t.name||"Tool"}/><span>View photo <ArrowUpRight size={15}/></span></button><div className="tool-card-body"><h3>{t.name||"Tool"}</h3><div className="tool-card-foot"><span/><Button to="/contact?service=Rent%20Tools" variant="line-dark">Enquire <ArrowRight size={15}/></Button></div></div></article>)}</div>
+        <div className="listing-head">
+          <Reveal as="div"><span className="eyebrow">THE RENTAL SHELF</span><SplitWords as="h2">Good tools make<br/><em>good work easier.</em></SplitWords></Reveal>
+          <Reveal as="p" delay={0.1}>Need a hand choosing? Give us a call and we’ll help you work out what’s right.</Reveal>
+        </div>
+        <Reveal as="div" className="filter-row" delay={0.12}><div className="search-box"><Search size={17}/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Find a tool…"/></div></Reveal>
+        <Stagger as="div" className="tool-grid">
+          <AnimatePresence initial={false} mode="sync">
+            {shown.map(t=><StaggerItem as="article" className="tool-card" key={t.id} layout exit={{opacity:0,transition:{duration:.18}}} transition={{layout:{duration:.25}}}><button className="tool-image" onClick={()=>setSelected(t)}><img src={t.image} alt={t.name||"Tool"} loading="lazy" decoding="async"/><span>View photo <ArrowUpRight size={15}/></span></button><div className="tool-card-body"><h3>{t.name||"Tool"}</h3><div className="tool-card-foot"><span/><Button to="/contact?service=Rent%20Tools" variant="line-dark">Enquire <ArrowRight size={15}/></Button></div></div></StaggerItem>)}
+          </AnimatePresence>
+        </Stagger>
         {!shown.length&&<div className="empty-state">No tools match that search.</div>}
       </section>
-      {selected&&<Modal title={selected.name||"Tool"} onClose={()=>setSelected(null)}><img className="modal-photo" src={selected.image} alt={selected.name||"Tool"}/><Button to="/contact?service=Rent%20Tools" onClick={()=>setSelected(null)}>Enquire <ArrowRight size={16}/></Button></Modal>}
+      <AnimatePresence>{selected&&<Modal animated key={selected.id} title={selected.name||"Tool"} onClose={()=>setSelected(null)}><img className="modal-photo" src={selected.image} alt={selected.name||"Tool"}/><Button to="/contact?service=Rent%20Tools" onClick={()=>setSelected(null)}>Enquire <ArrowRight size={16}/></Button></Modal>}</AnimatePresence>
       <ContactBand />
     </>
   );
@@ -2243,7 +2313,7 @@ function ServicePage({ id }) {
 function App() {
   const loc = useLocation();
   useEffect(() => {
-    window.scrollTo(0, 0);
+    if (loc.pathname.startsWith("/admin")) window.scrollTo(0, 0);
   }, [loc.pathname]);
   return (
     <Routes>
