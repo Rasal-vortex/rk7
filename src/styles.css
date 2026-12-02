@@ -42,6 +42,7 @@
 .site-header-overlay{position:sticky;top:0;margin-bottom:-92px;background:transparent;}
 .site-header-overlay+main .hero{height:min(770px,100svh);}
 @media(max-width:720px){.site-header-overlay{margin-bottom:-72px}.site-header-overlay+main .hero{height:84svh;min-height:560px;}}
+html,body{max-width:100%;overflow-x:clip;}
 
 .rk7-contact-portal{min-height:100svh;--gp-ink:var(--lime);--gp-foreground:#f5f5ef}
 .rk7-contact-portal [data-gp-field]{background-color:var(--green)}
