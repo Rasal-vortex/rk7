@@ -1,20 +1,20 @@
-import { useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { AnimatePresence, animate, motion, useMotionValue, useMotionValueEvent, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import {
   Link,
   NavLink,
   Navigate,
+  Outlet,
   Route,
   Routes,
   useLocation,
   useNavigate,
 } from "react-router-dom";
 import {
-  ArrowDownRight,
   ArrowRight,
+  ArrowLeft,
   ArrowUpRight,
   Check,
-  Mail,
   MapPin,
   Menu,
   MessageCircle,
@@ -31,7 +31,10 @@ import {
   Pencil,
   Trash2,
 } from "lucide-react";
-import { readData, writeData, ADMIN_EMAIL, ADMIN_PASSWORD } from "./data";
+import { readData, writeData } from "./data";
+import { supabase, isSupabaseConfigured } from "./lib/supabase";
+import { createContentEntry, deleteContentEntry, removeContentFiles, updateContentEntry, validateImage } from "./lib/content";
+import { useContentEntries } from "./lib/useContentEntries";
 import SmoothScroll, { useLenisControl } from "./motion/SmoothScroll";
 import GlyphPortal from "./motion/GlyphPortal";
 import ScrollServiceDeck from "./motion/ScrollServiceDeck";
@@ -48,9 +51,30 @@ import {
 
 const MotionLink = motion.create(Link);
 
-const PHONE = "+91 8606 101 333",
-  EMAIL = "vortexglobaltechnologies.in@gmail.com",
-  WA = "918606101333";
+const PHONE = "+91 97443 65509",
+  WA = "919744365509",
+  MAP_URL = "https://share.google/prQvXiWHuBX0UrlAg",
+  MAP_EMBED_URL = "https://maps.google.com/maps?q=Manjeri-Kuttippara%20%E2%80%93%20Cherukode-Wandoor%20Road%2C%20Cherukulam%2C%20Kuttipara%2C%20Kerala%20676122&output=embed",
+  ADDRESS = "Manjeri-Kuttippara – Cherukode-Wandoor Road, Cherukulam, Kuttipara, Kerala 676122";
+const categoryLabel = (category) => ({ tools: "Tools", construction: "Construction", events: "Events" })[category] || category;
+const HERO_SLIDES = [
+  { name: "Construction", title: "We build.", image: "/hero-images/construction.png", position: "center 55%" },
+  { name: "Events", title: "We create.", image: "/hero-images/events.png", position: "center 52%" },
+  { name: "Tool Rentals", title: "We equip.", image: "/hero-images/tools.png", position: "center 50%" },
+];
+
+function preloadHeroImage(src) {
+  return new Promise((resolve, reject) => {
+    const image = new Image();
+    image.onload = async () => {
+      try { await image.decode?.(); } catch {}
+      resolve();
+    };
+    image.onerror = reject;
+    image.src = src;
+    if (image.complete && image.naturalWidth) resolve();
+  });
+}
 const useStore = (key) => {
   const [value, setValue] = useState(() => readData(key));
   const save = (next) => {
@@ -131,12 +155,7 @@ function Header() {
   const [open, setOpen] = useState(false);
   const { stop, start } = useLenisControl();
   const loc = useLocation();
-  useEffect(() => setOpen(false), [loc]);
-  useEffect(() => {
-    if (open) stop();
-    else start();
-    return () => start();
-  }, [open, stop, start]);
+  const reducedMotion = useReducedMotion();
   const links = [
     ["Home", "/"],
     ["About", "/about"],
@@ -145,28 +164,72 @@ function Header() {
     ["Rent tools", "/tools"],
     ["Gallery", "/gallery"],
   ];
+
+  function openMenu() {
+    stop();
+    setOpen(true);
+  }
+
+  function closeMenu() {
+    setOpen(false);
+    start();
+  }
+
+  useEffect(() => {
+    if (open) closeMenu();
+  }, [loc.pathname, loc.search]);
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const handleKeys = (event) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        closeMenu();
+        return;
+      }
+      if ([" ", "ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"].includes(event.key)) event.preventDefault();
+    };
+    document.addEventListener("keydown", handleKeys);
+    return () => {
+      document.removeEventListener("keydown", handleKeys);
+    };
+  }, [open]);
+
+  useEffect(() => {
+    const desktop = window.matchMedia("(min-width: 769px)");
+    const closeOnDesktop = () => {
+      if (!desktop.matches) return;
+      closeMenu();
+    };
+    desktop.addEventListener("change", closeOnDesktop);
+    return () => desktop.removeEventListener("change", closeOnDesktop);
+  }, []);
+
+  useEffect(() => () => start(), [start]);
+
   return (
-    <header className={`site-header${loc.pathname === "/" ? " site-header-overlay" : ""}`}>
+    <header className={`site-header${["/", "/about", "/construction", "/events", "/tools", "/gallery"].includes(loc.pathname) ? " site-header-overlay" : ""}`}>
       <Link to="/" className="brand">
         <img className="brand-logo" src="/RK7-1-Photoroom.png" alt="RK7" />
       </Link>
       <button
+        type="button"
         className="mobile-menu"
-        aria-label="Toggle menu"
-        onClick={() => setOpen(!open)}
+        aria-label={open ? "Close navigation" : "Open navigation"}
+        aria-expanded={open}
+        aria-controls="rk7-mobile-primary-nav"
+        onClick={open ? closeMenu : openMenu}
       >
-        {open ? <X /> : <Menu />}
+        {open ? <X size={24} /> : <Menu size={24} />}
       </button>
-      <nav className={open ? "nav-open" : ""}>
+      {open && <button className="mobile-nav-backdrop" type="button" aria-label="Close navigation" onClick={closeMenu} />}
+      <nav id="rk7-mobile-primary-nav" className={`site-header-primary-nav${open ? " nav-open" : ""}`}>
         {links.map(([label, to]) => (
-          <NavLink key={to} to={to}>
-            {label}
+          <NavLink key={to} to={to} onClick={closeMenu} className={({ isActive }) => isActive ? "active" : ""}>
+            {({ isActive }) => <>{isActive && <motion.span layoutId="rk7-site-nav-active-pill" className="rk7-site-nav-active-pill" transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 440, damping: 36, mass: 0.8 }} />}<span className="rk7-site-nav-label">{label}</span></>}
           </NavLink>
         ))}
       </nav>
-      <Button to="/contact" className="header-cta">
-        Let’s talk <ArrowUpRight size={16} />
-      </Button>
     </header>
   );
 }
@@ -195,12 +258,7 @@ function Footer() {
         <StaggerItem as="div">
           <span className="footer-label">Get in touch</span>
           <a href={`tel:${PHONE}`}>{PHONE}</a>
-          <a href={`mailto:${EMAIL}`}>{EMAIL}</a>
-          <span>
-            Manjeri, Malappuram
-            <br />
-            Kerala, India
-          </span>
+          <a href={MAP_URL} target="_blank" rel="noreferrer">{ADDRESS}</a>
         </StaggerItem>
         <StaggerItem as="div">
           <span className="footer-label">A note from our team</span>
@@ -209,7 +267,7 @@ function Footer() {
             <br />
             We’ll help you find a good way forward.
           </p>
-          <Button to="/contact" variant="line">
+          <Button to={`https://wa.me/${WA}`} target="_blank" rel="noreferrer" variant="line">
             Start a conversation <ArrowRight size={15} />
           </Button>
         </StaggerItem>
@@ -237,7 +295,6 @@ function PublicLayout() {
           <Route path="/events" element={<ServicePage id="events" />} />
           <Route path="/tools" element={<ToolsPage />} />
           <Route path="/gallery" element={<GalleryPage />} />
-          <Route path="/contact" element={<ContactPage />} />
           <Route path="/review" element={<ReviewForm />} />
           <Route path="*" element={<Navigate to="/" />} />
         </Routes>
@@ -246,48 +303,164 @@ function PublicLayout() {
     </SmoothScroll>
   );
 }
+function HomeHero({ reducedMotion }) {
+  const storyRef = useRef(null);
+  const [imagesReady, setImagesReady] = useState(false);
+  const [activeStage, setActiveStage] = useState(0);
+  const activeStageRef = useRef(0);
+  const initialReveal = useMotionValue(0);
+  const { scrollYProgress } = useScroll({ target: storyRef, offset: ["start start", "end end"] });
+  const backgroundProgress = [
+    useTransform(scrollYProgress, [0, 0.3, 0.46], [1, 1, 0]),
+    useTransform(scrollYProgress, [0.24, 0.43, 0.57, 0.76], [0, 1, 1, 0]),
+    useTransform(scrollYProgress, [0.64, 0.82, 1], [0, 1, 1]),
+  ];
+  const headlineHeight = [
+    null,
+    useTransform(scrollYProgress, [0, 0.28, 0.43], ["0em", "0em", "1.08em"]),
+    useTransform(scrollYProgress, [0, 0.68, 0.82], ["0em", "0em", "1.08em"]),
+  ];
+  const headlineReveal = [
+    useTransform(initialReveal, [0, 1], ["110%", "0%"]),
+    useTransform(scrollYProgress, [0.28, 0.43], ["110%", "0%"]),
+    useTransform(scrollYProgress, [0.68, 0.82], ["110%", "0%"]),
+  ];
+  const headlineRotation = [
+    useTransform(initialReveal, [0, 1], [3.5, 0]),
+    useTransform(scrollYProgress, [0.28, 0.43], [3.5, 0]),
+    useTransform(scrollYProgress, [0.68, 0.82], [3.5, 0]),
+  ];
+  const headlineOpacity = [
+    useTransform([initialReveal, scrollYProgress], ([intro, progress]) => intro * (progress < 0.34 ? 1 : 0.58)),
+    useTransform(scrollYProgress, [0, 0.28, 0.43, 0.66, 0.78], [0, 0, 1, 1, 0.58]),
+    useTransform(scrollYProgress, [0, 0.68, 0.82, 1], [0, 0, 1, 1]),
+  ];
+  const progressFill = [
+    useTransform(scrollYProgress, [0, 0.34], [0, 1]),
+    useTransform(scrollYProgress, [0.34, 0.68], [0, 1]),
+    useTransform(scrollYProgress, [0.68, 1], [0, 1]),
+  ];
+  const scrollHintOpacity = useTransform(scrollYProgress, [0, 0.14], [1, 0]);
+  const ctaScale = useTransform(scrollYProgress, [0, 0.68, 0.86, 1], [1, 1, 1.025, 1.025]);
+
+  useEffect(() => {
+    if (reducedMotion) {
+      initialReveal.set(1);
+      return undefined;
+    }
+    const intro = animate(initialReveal, 1, { duration: 0.95, delay: 0.12, ease: [0.22, 1, 0.36, 1] });
+    return () => intro.stop();
+  }, [initialReveal, reducedMotion]);
+
+  useMotionValueEvent(scrollYProgress, "change", (progress) => {
+    const nextStage = progress < 0.34 ? 0 : progress < 0.68 ? 1 : 2;
+    if (nextStage === activeStageRef.current) return;
+    activeStageRef.current = nextStage;
+    setActiveStage(nextStage);
+  });
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setImagesReady(true);
+      return undefined;
+    }
+    let cancelled = false;
+    Promise.all(HERO_SLIDES.slice(1).map((slide) => preloadHeroImage(slide.image)))
+      .then(() => { if (!cancelled) setImagesReady(true); })
+      .catch(() => { if (!cancelled) setImagesReady(true); });
+    return () => { cancelled = true; };
+  }, [reducedMotion]);
+
+  return (
+    <section ref={storyRef} className={`hero-story${reducedMotion ? " hero-story-static" : ""}`} aria-label="RK7 services story">
+      <div className="hero hero-story-sticky">
+        <div className="hero-story-backgrounds" aria-hidden="true">
+          {HERO_SLIDES.map((slide, index) => (index === 0 || imagesReady) && (!reducedMotion || index === 0) && (
+            <motion.img
+              key={slide.image}
+              className="hero-story-image"
+              src={slide.image}
+              alt=""
+              data-slide={slide.name.toLowerCase().replaceAll(" ", "-")}
+              style={{ "--hero-position": slide.position, opacity: reducedMotion ? 1 : backgroundProgress[index] }}
+              loading={index === 0 ? "eager" : "lazy"}
+              decoding="async"
+              fetchPriority={index === 0 ? "high" : "auto"}
+            />
+          ))}
+        </div>
+        <div className="hero-story-shade" />
+        <div className="hero-story-content">
+          <h1 className="hero-story-headline" aria-label="We build. We create. We equip.">
+            {HERO_SLIDES.map((slide, index) => (
+              <motion.span
+                key={slide.title}
+                className="hero-story-headline-line"
+                aria-hidden="true"
+                style={!reducedMotion && index > 0 ? {
+                  height: headlineHeight[index],
+                } : undefined}
+              >
+                <motion.span
+                  className="hero-story-headline-text"
+                  style={!reducedMotion ? {
+                    y: headlineReveal[index],
+                    rotate: headlineRotation[index],
+                    opacity: headlineOpacity[index],
+                  } : undefined}
+                >
+                  {slide.title}
+                </motion.span>
+              </motion.span>
+            ))}
+          </h1>
+          <p className="hero-story-description">Bringing spaces, celebrations and projects to life.</p>
+          <motion.div className="hero-story-actions" style={reducedMotion ? undefined : { scale: ctaScale }}>
+            <a className="button button-hero-primary" href="#services-section">
+              Explore our services <ArrowUpRight size={16} />
+            </a>
+            <Button to={`https://wa.me/${WA}`} target="_blank" rel="noreferrer" variant="line">Talk to our team</Button>
+          </motion.div>
+        </div>
+        {!reducedMotion && (
+          <>
+            <motion.div className="hero-story-scroll-hint" style={{ opacity: scrollHintOpacity }} aria-hidden="true">
+              Scroll to explore <span>↓</span>
+            </motion.div>
+            <div className="hero-story-progress" role="group" aria-label="Story progress">
+              {HERO_SLIDES.map((slide, index) => (
+                <div key={slide.name} className={`hero-story-progress-track${activeStage === index ? " is-current" : ""}`} aria-hidden="true">
+                  <motion.span style={{ scaleX: progressFill[index] }} />
+                </div>
+              ))}
+              <span className="sr-only" aria-live="polite">{`Stage ${activeStage + 1} of 3: ${HERO_SLIDES[activeStage].name}`}</span>
+            </div>
+          </>
+        )}
+      </div>
+    </section>
+  );
+}
+
 function Home() {
-  const heroRef = useRef(null);
-  const [services] = useStore("services"),
-    [gallery] = useStore("gallery");
-  const featured = gallery.filter((x) => x.published).slice(0, 3);
+  const reducedMotion = useReducedMotion();
+  const [services] = useStore("services");
+  const { entries: contentEntries, loading: workLoading, error: workError, reload: reloadWork } = useContentEntries();
+  const [selectedWork, setSelectedWork] = useState(null);
+  const workPhotos = contentEntries.filter((entry) => entry.category === "construction" || entry.category === "events");
+  const constructionPhotos = workPhotos.filter((entry) => entry.category === "construction");
+  const eventPhotos = workPhotos.filter((entry) => entry.category === "events");
+  const featured = [
+    ...constructionPhotos.slice(0, 2),
+    ...eventPhotos.slice(0, 1),
+  ];
+  if (featured.length < 3) {
+    featured.push(...workPhotos.filter((item) => !featured.includes(item)).slice(0, 3 - featured.length));
+  }
+
   return (
     <>
-      <section className="hero" ref={heroRef}>
-        <ParallaxFrame
-          className="hero-image"
-          src={photo("photo-1600607687939-ce8a6c25118c")}
-          alt="Sunlit contemporary home"
-          hero
-        />
-        <div className="hero-shade" />
-        <ScrollFade targetRef={heroRef} className="hero-content">
-          <Reveal as="span" className="eyebrow" delay={0.05}>A local team. A lasting difference.</Reveal>
-          <SplitWords as="h1" trigger="load">
-            Built with care.
-            <br />
-            <em>Made to matter.</em>
-          </SplitWords>
-          <Reveal as="p" delay={0.24}>
-            From foundations to celebrations, RK7 brings skilled people and
-            thoughtful planning to the work that shapes your life.
-          </Reveal>
-          <Reveal as="div" className="hero-actions" delay={0.38}>
-            <Button to="/construction">
-              Explore our services <ArrowUpRight size={16} />
-            </Button>
-            <Button to="/contact" variant="line">
-              Talk to our team
-            </Button>
-          </Reveal>
-        </ScrollFade>
-        <Reveal as="div" className="hero-foot" delay={0.5}>
-          <span>MANJERI, KERALA · EST. WITH PURPOSE</span>
-          <a href="#intro">
-            SCROLL TO EXPLORE <ArrowDownRight size={15} />
-          </a>
-        </Reveal>
-      </section>
+      <HomeHero reducedMotion={reducedMotion} />
       <div className="services-marquee" aria-label="Construction · Event Management · Tool Rentals">
         <div className="services-marquee-track" aria-hidden="true">
           {Array.from({ length: 4 }, (_, index) => (
@@ -297,8 +470,6 @@ function Home() {
       </div>
       <section className="intro section" id="intro">
         <Reveal as="div" className="intro-label" delay={0.02}>
-          <span className="eyebrow">01 / A little about us</span>
-          <span className="vertical-note">PEOPLE FIRST. ALWAYS.</span>
         </Reveal>
         <Reveal as="div" className="intro-copy" delay={0.12}>
           <SplitWords as="h2">
@@ -323,10 +494,10 @@ function Home() {
           <span>Good work. Good people.</span>
         </Reveal>
       </section>
-      <section className="services-section section">
+      <section className="services-section section" id="services-section">
         <div className="services-heading">
           <SectionTitle
-            eyebrow="02 / What we do"
+            eyebrow="What we do"
             title={
               <>
                 One trusted team.
@@ -395,42 +566,48 @@ function Home() {
           </Link>
         </div>
       </section>
-      <section className="work-section section">
+      <section className="work-section section home-gallery-preview">
         <div className="work-heading">
           <SectionTitle
-            eyebrow="04 / Selected work"
+            eyebrow="OUR GALLERY"
             title={
               <>
-                A few things we’re
+                Our work,
                 <br />
-                <em>proud to be part of.</em>
+                <em>in pictures.</em>
               </>
             }
           />
           <Link className="text-link" to="/gallery">
-            View all projects <ArrowRight size={17} />
+            View gallery <ArrowRight size={17} />
           </Link>
         </div>
-        <Stagger as="div" className="work-grid">
+        {workLoading && <p className="content-state">Loading gallery photos…</p>}
+        {workError && <p className="content-state" role="alert">{workError} <button className="text-link" onClick={reloadWork}>Try again</button></p>}
+        {!workLoading && !workError && !featured.length && <p className="content-state">Gallery photos will appear here when they’re added.</p>}
+        {!workLoading && !workError && featured.length > 0 && <Stagger as="div" className="work-grid">
           {featured.map((item, i) => (
             <StaggerItem
-              as={MotionLink}
-              to="/gallery"
+              as="button"
+              type="button"
+              onClick={() => setSelectedWork(item)}
               className={`work-item work-item-${i + 1}`}
               key={item.id}
+              aria-label={`View ${item.category} photo${item.description ? `: ${item.description}` : ""}`}
             >
-              <ParallaxFrame src={item.image} alt={item.title} loading="lazy" decoding="async" />
+              <ParallaxFrame src={item.images[0].url} alt={`${item.category} photo`} loading="lazy" decoding="async" />
               <div>
-                <span>{item.category} · 2026</span>
-                <h3>{item.title}</h3>
+                <span>{item.category}</span>
+                {item.description && <h3>{item.description}</h3>}
               </div>
               <span className="work-arrow">
                 <ArrowUpRight size={18} />
               </span>
             </StaggerItem>
           ))}
-        </Stagger>
+        </Stagger>}
       </section>
+      <GalleryLightbox item={selectedWork} onClose={() => setSelectedWork(null)} />
       <ContactBand />
     </>
   );
@@ -461,9 +638,6 @@ function ContactBand() {
               <em>start together.</em>
             </h2>
           </div>
-          <Button to="/contact" variant="light">
-            Tell us about it <ArrowUpRight size={16} />
-          </Button>
         </div>
       }
     >
@@ -518,7 +692,7 @@ function About() {
             customer to feel heard, and every piece of work to reflect the care
             we put into it.
           </p>
-          <Button to="/contact" variant="light">
+          <Button to={`https://wa.me/${WA}`} target="_blank" rel="noreferrer" variant="light">
             Meet our team <ArrowRight size={16} />
           </Button>
         </Reveal>
@@ -573,257 +747,61 @@ function PageHero({ eyebrow, title, image, copy }) {
     </section>
   );
 }
-function LegacyServicePage({ id }) {
-  const [services] = useStore("services"),
-    [gallery] = useStore("gallery");
-  const s = services.find((x) => x.id === id);
-  if (!s?.published)
-    return (
-      <div className="empty-public">
-        This service is currently unavailable.{" "}
-        <Link to="/contact">Contact our team</Link>
-      </div>
-    );
-  const event = id === "events";
-  const imgs = gallery
-    .filter(
-      (g) => g.published && g.category === (event ? "Events" : "Construction"),
-    )
-    .slice(0, 3);
-  const offerings = event
-    ? [
-        "Weddings & receptions",
-        "Corporate gatherings",
-        "Community celebrations",
-        "Private occasions",
-      ]
-    : [
-        "New home construction",
-        "Renovation & extensions",
-        "Commercial projects",
-        "Finishing & interiors",
-      ];
-  return (
-    <>
-      <PageHero
-        eyebrow={s.eyebrow}
-        title={
-          event ? (
-            <>
-              Good days deserve
-              <br />
-              <em>good planning.</em>
-            </>
-          ) : (
-            <>
-              A solid start.
-              <br />
-              <em>A lasting finish.</em>
-            </>
-          )
-        }
-        image={s.image}
-        copy={s.description}
-      />
-      <section className="service-intro section">
-        <Reveal as="div" className="eyebrow">MADE FOR YOUR PLANS</Reveal>
-        <Reveal as="div" delay={0.1}>
-          <SplitWords as="h2">
-            {s.title}, with <em>care at every step.</em>
-          </SplitWords>
-          <p>{s.content}</p>
-          <p>
-            We begin with a conversation, shape a clear plan together, then take
-            care of the details with a team you can count on.
-          </p>
-          <Button to="/contact">
-            Tell us what you need <ArrowRight size={16} />
-          </Button>
-        </Reveal>
-      </section>
-      <section className="offering-section">
-        <Reveal as="div">
-          <span className="eyebrow">HOW WE CAN HELP</span>
-          <SplitWords as="h2">
-            Made to fit
-            <br />
-            <em>your occasion.</em>
-          </SplitWords>
-        </Reveal>
-        <Stagger as="div" className="offering-list">
-          {offerings.map((x, i) => (
-            <StaggerItem as="div" key={x}>
-              <span>0{i + 1}</span>
-              <h3>{x}</h3>
-              <ArrowUpRight size={18} />
-            </StaggerItem>
-          ))}
-        </Stagger>
-      </section>
-      <section className="work-section section">
-        <div className="work-heading">
-          <SectionTitle
-            eyebrow="A FEW RECENT STORIES"
-            title="Care you can see."
-          />
-          <Link to="/gallery" className="text-link">
-            See the gallery <ArrowRight size={16} />
-          </Link>
-        </div>
-        <Stagger as="div" className="work-grid">
-          {imgs.map((g, i) => (
-            <StaggerItem
-              as={MotionLink}
-              to="/gallery"
-              className={`work-item work-item-${i + 1}`}
-              key={g.id}
-            >
-              <ParallaxFrame src={g.image} alt={g.title || `${kind} photo`} loading="lazy" decoding="async" />
-              <div>
-                <span>{g.category}</span>
-                <h3>{g.title}</h3>
-              </div>
-            </StaggerItem>
-          ))}
-        </Stagger>
-      </section>
-      <ContactBand />
-    </>
-  );
-}
-function LegacyToolsPage() {
-  const [tools] = useStore("tools");
-  const [q, setQ] = useState(""),
-    [cat, setCat] = useState("All"),
-    [selected, setSelected] = useState(null);
-  const active = tools.filter((t) => t.published),
-    cats = ["All", ...new Set(active.map((t) => t.category))];
-  const shown = active.filter(
-    (t) =>
-      (cat === "All" || t.category === cat) &&
-      `${t.name} ${t.description}`.toLowerCase().includes(q.toLowerCase()),
-  );
-  return (
-    <>
-      <PageHero
-        eyebrow="Tools for the work ahead"
-        title={
-          <>
-            Get the gear.
-            <br />
-            <em>Get on with it.</em>
-          </>
-        }
-        image={photo("photo-1504307651254-35680f356dfd")}
-        copy="Reliable equipment, straightforward enquiries and a local team ready to help you find the right fit."
-      />
-      <section className="tool-listing section">
-        <div className="listing-head">
-          <div>
-            <span className="eyebrow">THE RENTAL SHELF</span>
-            <h2>
-              Good tools make
-              <br />
-              <em>good work easier.</em>
-            </h2>
-          </div>
-          <p>
-            Need a hand choosing? Give us a call and we’ll help you work out
-            what’s right.
-          </p>
-        </div>
-        <div className="filter-row">
-          <div className="search-box">
-            <Search size={17} />
-            <input
-              value={q}
-              onChange={(e) => setQ(e.target.value)}
-              placeholder="Find a tool…"
-            />
-          </div>
-          <div className="filter-chips">
-            {cats.map((c) => (
-              <button
-                onClick={() => setCat(c)}
-                className={cat === c ? "active" : ""}
-                key={c}
-              >
-                {c}
-              </button>
-            ))}
-          </div>
-        </div>
-        <div className="tool-grid">
-          {shown.map((t) => (
-            <article className="tool-card" key={t.id}>
-              <button className="tool-image" onClick={() => setSelected(t)}>
-                <img src={t.image} alt={t.name} />
-                <span>
-                  View details <ArrowUpRight size={15} />
-                </span>
-              </button>
-              <div className="tool-card-body">
-                <span className="eyebrow">{t.category}</span>
-                <h3>{t.name}</h3>
-                <p>{t.description}</p>
-                <div className="tool-card-foot">
-                  <span>{t.price}</span>
-                  <Button
-                    to={`/contact?service=Rent%20Tools`}
-                    variant="line-dark"
-                  >
-                    Enquire <ArrowRight size={15} />
-                  </Button>
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
-        {!shown.length && (
-          <div className="empty-state">
-            No tools match that search. Try a different name or category.
-          </div>
-        )}
-      </section>
-      {selected && (
-        <Modal title={selected.name} onClose={() => setSelected(null)}>
-          <img
-            className="modal-photo"
-            src={selected.image}
-            alt={selected.name}
-          />
-          <span className="eyebrow">
-            {selected.category} · {selected.price}
-          </span>
-          <p>{selected.description}</p>
-          <Button
-            to="/contact?service=Rent%20Tools"
-            onClick={() => setSelected(null)}
-          >
-            Ask about this tool <ArrowRight size={16} />
-          </Button>
-        </Modal>
-      )}
-      <ContactBand />
-    </>
-  );
-}
-function Modal({ title, onClose, children, animated = false }) {
+function Modal({ title, onClose, children, animated = false, className = "" }) {
   const { stop, start } = useLenisControl();
   const reduced = useReducedMotion();
   const shouldAnimate = animated && !reduced;
+  const dialogRef = useRef(null);
+  const closeButtonRef = useRef(null);
   useEffect(() => {
     if (!shouldAnimate) return undefined;
     stop();
     return start;
   }, [shouldAnimate, stop, start]);
+  useEffect(() => {
+    const previousFocus = document.activeElement;
+    closeButtonRef.current?.focus();
+    return () => {
+      if (previousFocus instanceof HTMLElement && previousFocus.isConnected) {
+        previousFocus.focus({ preventScroll: true });
+      }
+    };
+  }, []);
+  const handleDialogKeyDown = (event) => {
+    if (event.key === "Escape") {
+      event.stopPropagation();
+      onClose();
+      return;
+    }
+    if (event.key !== "Tab") return;
+    const focusable = [...(dialogRef.current?.querySelectorAll("button:not(:disabled), a[href], [tabindex]:not([tabindex='-1'])") || [])];
+    if (!focusable.length) return;
+    const first = focusable[0];
+    const last = focusable[focusable.length - 1];
+    if (event.shiftKey && document.activeElement === first) {
+      event.preventDefault();
+      last.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first.focus();
+    }
+  };
+  const dialogProps = {
+    ref: dialogRef,
+    className: `modal${className ? ` ${className}` : ""}`,
+    role: "dialog",
+    "aria-modal": true,
+    "aria-label": title || "Photo viewer",
+    tabIndex: -1,
+    onKeyDown: handleDialogKeyDown,
+    onClick: (event) => event.stopPropagation(),
+  };
   const content = (
-    <div className="modal" data-lenis-prevent={shouldAnimate ? "" : undefined} onClick={(e) => e.stopPropagation()}>
-      <button className="modal-close" onClick={onClose} aria-label="Close">
+    <div {...dialogProps} data-lenis-prevent={shouldAnimate ? "" : undefined}>
+      <button ref={closeButtonRef} className="modal-close" onClick={onClose} aria-label="Close">
         <X />
       </button>
-      <span className="eyebrow">RK7 / DETAILS</span>
-      <h2>{title}</h2>
+      {title && <><span className="eyebrow">RK7 / DETAILS</span><h2>{title}</h2></>}
       {children}
     </div>
   );
@@ -838,17 +816,15 @@ function Modal({ title, onClose, children, animated = false }) {
         transition={{ duration: 0.2 }}
       >
         <motion.div
-          className="modal"
+          {...dialogProps}
           data-lenis-prevent=""
-          onClick={(e) => e.stopPropagation()}
           initial={{ opacity: 0, scale: 0.96 }}
           animate={{ opacity: 1, scale: 1 }}
           exit={{ opacity: 0, scale: 0.96 }}
           transition={{ duration: 0.2 }}
         >
-          <button className="modal-close" onClick={onClose} aria-label="Close"><X /></button>
-          <span className="eyebrow">RK7 / DETAILS</span>
-          <h2>{title}</h2>
+          <button ref={closeButtonRef} className="modal-close" onClick={onClose} aria-label="Close"><X /></button>
+          {title && <><span className="eyebrow">RK7 / DETAILS</span><h2>{title}</h2></>}
           {children}
         </motion.div>
       </motion.div>
@@ -858,116 +834,96 @@ function Modal({ title, onClose, children, animated = false }) {
   );
 }
 function GalleryPage() {
-  const [items] = useStore("gallery");
-  const [cat, setCat] = useState("All"),
-    [selected, setSelected] = useState(null);
-  const live = items.filter((i) => i.published),
-    cats = ["All", ...new Set(live.map((i) => i.category))],
-    shown = live.filter((i) => cat === "All" || i.category === cat);
+  const { entries: allEntries, loading, error, reload } = useContentEntries();
+  const [category, setCategory] = useState("all");
+  const [selected, setSelected] = useState(null);
+  const cats = [
+    { label: "All", value: "all" },
+    { label: "Construction", value: "construction" },
+    { label: "Events", value: "events" },
+    { label: "Tools", value: "tools" },
+  ];
+  const shown = category === "all"
+    ? allEntries
+    : allEntries.filter((entry) => entry.category === category);
   return (
     <>
-      <PageHero
-        eyebrow="Made with care"
-        title={
-          <>
-            Work and moments
-            <br />
-            <em>we’re glad to share.</em>
-          </>
-        }
-        image={photo("photo-1464366400600-7168b8af9bc3")}
-      />
-      <section className="gallery-section section">
-        <Reveal as="div" className="gallery-filter">
-          {cats.map((c) => (
+      <section className="gallery-page section" aria-labelledby="gallery-page-heading">
+        <h1 id="gallery-page-heading" className="gallery-page-heading">Gallery</h1>
+        <div className="gallery-filter" role="group" aria-label="Filter gallery by category">
+          {cats.map(({ label, value }) => (
             <button
-              key={c}
-              className={cat === c ? "active" : ""}
-              onClick={() => setCat(c)}
+              key={value}
+              type="button"
+              className={category === value ? "active" : ""}
+              aria-pressed={category === value}
+              onClick={() => setCategory(value)}
             >
-              {c}
+              {label}
             </button>
           ))}
-        </Reveal>
-        <Stagger as="div" className="gallery-grid">
-          <AnimatePresence initial={false} mode="sync">
-          {shown.map((g, i) => (
-            <StaggerItem
-              as="button"
-              key={g.id}
-              className={`gallery-tile tile-${(i % 6) + 1}`}
-              layout
-              exit={{ opacity: 0, transition: { duration: 0.18 } }}
-              transition={{ layout: { duration: 0.25 } }}
-              onClick={() => setSelected(g)}
-            >
-              <img src={g.image} alt={g.title} loading="lazy" decoding="async" />
-              <div>
-                <span>{g.category}</span>
-                <h3>{g.title}</h3>
-              </div>
-              <span className="tile-open">
-                <ArrowUpRight size={18} />
-              </span>
-            </StaggerItem>
-          ))}
-          </AnimatePresence>
-        </Stagger>
+        </div>
+        {loading && <p className="content-state" role="status">Loading gallery photos…</p>}
+        {error && <p className="content-state" role="alert">{error} <button className="text-link" onClick={reload}>Try again</button></p>}
+        {!loading && !error && !shown.length && <p className="content-state">No photos in this collection yet.</p>}
+        {!loading && !error && shown.length > 0 && <div className="gallery-grid">
+          {shown.map((entry) => <button
+            type="button"
+            key={entry.id}
+            className="gallery-tile"
+            onClick={() => setSelected(entry)}
+            aria-label={`View ${categoryLabel(entry.category)} photos${entry.description ? `: ${entry.description}` : ""}`}
+          >
+            <img src={entry.images[0].url} alt={`${categoryLabel(entry.category)} photo`} loading="lazy" decoding="async" onError={(event) => event.currentTarget.parentElement?.classList.add("is-unavailable")} />
+            <span className="gallery-tile-fallback">Photo unavailable</span>
+            <div>
+              <span>{categoryLabel(entry.category)}</span>
+              {entry.description && <h3>{entry.description}</h3>}
+            </div>
+            <span className="tile-open"><ArrowUpRight size={18} /></span>
+          </button>)}
+        </div>}
       </section>
-      <AnimatePresence>
-      {selected && (
-        <Modal animated key={selected.id} title={selected.title} onClose={() => setSelected(null)}>
-          <img
-            className="modal-photo"
-            src={selected.image}
-            alt={selected.title}
-          />
-          <span className="eyebrow">{selected.category}</span>
-          <p>{selected.description}</p>
-        </Modal>
-      )}
-      </AnimatePresence>
-      <ContactBand />
+      <GalleryLightbox item={selected} onClose={() => setSelected(null)} />
     </>
   );
 }
+
+function GalleryLightbox({ item, onClose }) {
+  const images = item?.images || [];
+  const [activeIndex, setActiveIndex] = useState(0);
+  useEffect(() => setActiveIndex(0), [item?.id]);
+  const step = useCallback((direction) => {
+    if (images.length < 2) return;
+    setActiveIndex((index) => (index + direction + images.length) % images.length);
+  }, [images.length]);
+  useEffect(() => {
+    if (!item || images.length < 2) return undefined;
+    const onKeyDown = (event) => {
+      if (event.key === "ArrowLeft") { event.preventDefault(); step(-1); }
+      if (event.key === "ArrowRight") { event.preventDefault(); step(1); }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [item, images.length, step]);
+  const activeImage = images[activeIndex];
+  return <AnimatePresence>{item && <Modal animated className="gallery-entry-lightbox" onClose={onClose}>
+    <div className="gallery-entry-lightbox-content">
+      <div className={`gallery-lightbox-photo${activeImage?.url ? "" : " is-unavailable"}`}>
+        {activeImage?.url && <img className="modal-photo" src={activeImage.url} alt={`${categoryLabel(item.category)} photo ${activeIndex + 1}`} onError={(event) => event.currentTarget.parentElement?.classList.add("is-unavailable")} />}
+        <span className="gallery-photo-fallback">Photo unavailable</span>
+      </div>
+      <span className="eyebrow">{categoryLabel(item.category)}</span>
+      {item.description && <p>{item.description}</p>}
+      {images.length > 1 && <div className="gallery-lightbox-controls">
+        <button type="button" onClick={() => step(-1)} aria-label="Previous photo"><ArrowLeft size={18}/></button>
+        <span aria-live="polite">{activeIndex + 1} / {images.length}</span>
+        <button type="button" onClick={() => step(1)} aria-label="Next photo"><ArrowRight size={18}/></button>
+      </div>}
+    </div>
+  </Modal>}</AnimatePresence>;
+}
 function ContactPage({ portal = false }) {
-  const [notice, setNotice] = useState("");
-  const [params] = useState(() => new URLSearchParams(window.location.search));
-  const [form, setForm] = useState({
-    name: "",
-    phone: "",
-    email: "",
-    service: params.get("service") || "",
-    message: "",
-  });
-  const [errors, setErrors] = useState({});
-  const [enquiries, save] = useStore("enquiries");
-  function submit(e) {
-    e.preventDefault();
-    const er = {};
-    if (form.name.trim().length < 2) er.name = "Please enter your name.";
-    if (!/^[+()\d\s-]{8,}$/.test(form.phone))
-      er.phone = "Enter a valid phone number.";
-    if (form.email && !/^\S+@\S+\.\S+$/.test(form.email))
-      er.email = "Enter a valid email address.";
-    if (!form.service) er.service = "Choose a service.";
-    if (form.message.trim().length < 10)
-      er.message = "Please add a little more detail.";
-    setErrors(er);
-    if (Object.keys(er).length) return;
-    save([
-      {
-        ...form,
-        id: Date.now(),
-        date: new Date().toISOString().slice(0, 10),
-        status: "New",
-      },
-      ...enquiries,
-    ]);
-    setForm({ name: "", phone: "", email: "", service: "", message: "" });
-    setNotice("Thanks for reaching out. Our team will be in touch.");
-  }
   return (
     <>
       {!portal && <PageHero
@@ -983,7 +939,7 @@ function ContactPage({ portal = false }) {
         copy="A project, a celebration or just a question — we’d love to hear from you."
       />}
       <section className={`contact-page section${portal ? " contact-portal-content" : ""}`}>
-        <Reveal as="div" className="contact-details">
+        <Reveal as="div" className="contact-details contact-details-centered">
           <span className="eyebrow">WE’RE EASY TO REACH</span>
           <h2>
             Real people.
@@ -1005,96 +961,18 @@ function ContactPage({ portal = false }) {
             </span>
             <ArrowUpRight />
           </a>
-          <a href={`mailto:${EMAIL}`}>
-            <Mail />
-            <span>
-              <small>Email us</small>
-              {EMAIL}
-            </span>
-            <ArrowUpRight />
-          </a>
           <div className="location">
             <MapPin />
             <span>
-              <small>Come say hello</small>Manjeri, Malappuram
-              <br />
-              Kerala, India
+              <small>Come say hello</small>{ADDRESS}
             </span>
           </div>
-          <div className="map-placeholder">
-            <MapPin />
-            <span>MANJERI, KERALA</span>
-            <small>
-              RK7 is based in Manjeri, serving Malappuram and beyond.
-            </small>
+          <div className="contact-map">
+            <iframe src={MAP_EMBED_URL} title="RK7 location on Google Maps" loading="lazy" referrerPolicy="no-referrer-when-downgrade" allowFullScreen />
+            <a href={MAP_URL} target="_blank" rel="noreferrer"><MapPin size={16} /> Open this location in Google Maps <ArrowUpRight size={16} /></a>
           </div>
-        </Reveal>
-        <Reveal as="form" className="contact-form form-card" onSubmit={submit} noValidate delay={0.1}>
-          <span className="eyebrow">SEND AN ENQUIRY</span>
-          <h3>Let’s get the conversation started.</h3>
-          <Field
-            label="Your name"
-            value={form.name}
-            error={errors.name}
-            animateError
-            onChange={(v) => setForm({ ...form, name: v })}
-            placeholder="Name"
-          />
-          <div className="form-two">
-            <Field
-              label="Phone number"
-              value={form.phone}
-              error={errors.phone}
-              animateError
-              onChange={(v) => setForm({ ...form, phone: v })}
-              placeholder="+91"
-            />
-            <Field
-              label="Email (optional)"
-              value={form.email}
-              error={errors.email}
-              animateError
-              onChange={(v) => setForm({ ...form, email: v })}
-              placeholder="you@example.com"
-            />
-          </div>
-          <label className="field">
-            <span>What can we help with?</span>
-            <select
-              value={form.service}
-              onChange={(e) => setForm({ ...form, service: e.target.value })}
-            >
-              <option value="">Choose a service</option>
-              {[
-                "Construction",
-                "Event Management",
-                "Rent Tools",
-                "Something else",
-              ].map((s) => (
-                <option key={s}>{s}</option>
-              ))}
-            </select>
-            <InlineError>{errors.service}</InlineError>
-          </label>
-          <label className="field">
-            <span>Tell us a little about it</span>
-            <textarea
-              rows="4"
-              value={form.message}
-              onChange={(e) => setForm({ ...form, message: e.target.value })}
-              placeholder="What are you planning?"
-            />
-            <InlineError>{errors.message}</InlineError>
-          </label>
-          <button className="button button-dark submit-btn">
-            Send enquiry <ArrowRight size={16} />
-          </button>
-          <p className="form-note">
-            Your message is stored in this demo for the RK7 team to review.
-          </p>
         </Reveal>
       </section>
-      <Notice animated message={notice} onClose={() => setNotice("")} />
     </>
   );
 }
@@ -1225,14 +1103,31 @@ function ReviewForm() {
 function AdminLogin() {
   const [email, setEmail] = useState(""),
     [password, setPassword] = useState(""),
-    [error, setError] = useState("");
+    [error, setError] = useState(""),
+    [loading, setLoading] = useState(false);
   const nav = useNavigate();
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
-    if (email === ADMIN_EMAIL && password === ADMIN_PASSWORD) {
-      sessionStorage.setItem("rk7_admin", "1");
-      nav("/admin/tools");
-    } else setError("Those details didn’t match. Please try again.");
+    setError("");
+    if (!supabase) { setError("Supabase is not configured. Add the project URL and publishable key."); return; }
+    setLoading(true);
+    try {
+      const { error: signInError } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (signInError) throw signInError;
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (user?.app_metadata?.rk7_admin !== true) {
+        await supabase.auth.signOut();
+        throw new Error("This account does not have RK7 administrator access.");
+      }
+      nav("/admin/tools", { replace: true });
+    } catch (signInError) {
+      setError(signInError.message === "Invalid login credentials"
+        ? "Email or password is incorrect. Please try again."
+        : signInError.message || "Could not sign in. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
   return (
     <div className="login-page">
@@ -1242,12 +1137,12 @@ function AdminLogin() {
       <form className="login-card" onSubmit={submit}>
         <span className="eyebrow">RK7 / TEAM ACCESS</span>
         <h1>Welcome back.</h1>
-        <p>Sign in to manage RK7 photos and tool names.</p>
+        <p>Sign in to manage RK7 photos.</p>
         <Field
           label="Email address"
           value={email}
           onChange={setEmail}
-          placeholder="admin@rk7.in"
+          placeholder="Enter your admin email"
           type="email"
         />
         <Field
@@ -1258,14 +1153,9 @@ function AdminLogin() {
           type="password"
         />
         {error && <small className="error">{error}</small>}
-        <button className="button button-dark">
-          Sign in <ArrowRight size={16} />
+        <button className="button button-dark" disabled={loading || !isSupabaseConfigured}>
+          {loading ? "Signing in…" : "Sign in"} {!loading && <ArrowRight size={16} />}
         </button>
-        <div className="demo-credentials">
-          <span>DEMO ACCESS</span>
-          <code>{ADMIN_EMAIL}</code>
-          <code>{ADMIN_PASSWORD}</code>
-        </div>
       </form>
       <Link to="/" className="login-back">
         ← Back to rk7.in
@@ -1274,88 +1164,227 @@ function AdminLogin() {
   );
 }
 const adminNav = [
-  ["Tools", "/admin/tools", Wrench],
-  ["Construction", "/admin/construction", Construction],
-  ["Events", "/admin/events", Images],
+  ["Tools", "/admin/tools"],
+  ["Construction", "/admin/construction"],
+  ["Events", "/admin/events"],
 ];
 function AdminGuard() {
-  return sessionStorage.getItem("rk7_admin") === "1" ? (
-    <AdminLayout />
-  ) : (
-    <Navigate to="/admin/login" replace />
-  );
+  const [auth, setAuth] = useState({ loading: true, allowed: false, error: "" });
+  const [attempt, setAttempt] = useState(0);
+  const verifySession = useCallback(async () => {
+    if (!supabase) { setAuth({ loading: false, allowed: false, error: "Supabase is not configured." }); return; }
+    setAuth({ loading: true, allowed: false, error: "" });
+    try {
+      const { data: { session }, error: sessionError } = await supabase.auth.getSession();
+      if (sessionError) throw sessionError;
+      if (!session) { setAuth({ loading: false, allowed: false, error: "" }); return; }
+      const { data: { user }, error: userError } = await supabase.auth.getUser();
+      if (userError) throw userError;
+      if (user?.app_metadata?.rk7_admin === true) {
+        setAuth({ loading: false, allowed: true, error: "" });
+      } else {
+        await supabase.auth.signOut();
+        setAuth({ loading: false, allowed: false, error: "" });
+      }
+    } catch (error) {
+      setAuth({ loading: false, allowed: false, error: error?.message || "Could not verify administrator access." });
+    }
+  }, []);
+  useEffect(() => { verifySession(); }, [verifySession, attempt]);
+  useEffect(() => {
+    if (!supabase) return undefined;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "SIGNED_OUT" || !session) setAuth({ loading: false, allowed: false, error: "" });
+      else if (["SIGNED_IN", "TOKEN_REFRESHED", "USER_UPDATED"].includes(event)) {
+        const allowed = session.user?.app_metadata?.rk7_admin === true;
+        setAuth({ loading: false, allowed, error: "" });
+        if (!allowed) supabase.auth.signOut();
+      }
+    });
+    return () => subscription.unsubscribe();
+  }, []);
+  if (auth.loading) return <div className="login-page"><p>Checking administrator access…</p></div>;
+  if (auth.error) return <div className="login-page"><div className="login-card"><span className="error" role="alert">{auth.error}</span><button className="button button-dark" onClick={() => setAttempt((value) => value + 1)}>Try again</button><Link className="login-back" to="/admin/login">Sign in</Link></div></div>;
+  return auth.allowed ? <Outlet /> : <Navigate to="/admin/login" replace />;
 }
 function AdminLayout() {
-  const [open, setOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
   const nav = useNavigate();
-  const loc = useLocation();
-  useEffect(() => setOpen(false), [loc]);
-  const title = adminNav.find((x) => x[1] === loc.pathname)?.[0] || "Tools";
-  function logout() {
-    sessionStorage.removeItem("rk7_admin");
-    nav("/admin/login");
+  const reducedMotion = useReducedMotion();
+  async function logout() {
+    const { error } = await supabase.auth.signOut();
+    if (error) { setLogoutError("Could not sign out. Please try again."); return; }
+    nav("/admin/login", { replace: true });
   }
   return (
-    <div className="admin-shell">
-      <aside className={`admin-sidebar ${open ? "sidebar-open" : ""}`}>
-        <Link to="/" className="brand">
-          <img className="brand-logo" src="/RK7-1-Photoroom.png" alt="RK7" />
+    <div className="rk7-admin-shell">
+      <header className="rk7-admin-header">
+        <Link to="/" className="rk7-admin-brand" aria-label="RK7 homepage">
+          <img src="/RK7-1-Photoroom.png" alt="RK7" />
+          <span>RK7 Admin</span>
         </Link>
-        <div className="sidebar-label">CONTENT</div>
-        <nav>
-          {adminNav.map(([name, to, Icon]) => (
-            <NavLink
-              key={to}
-              to={to}
-              className={({ isActive }) =>
-                isActive ? "admin-nav-link selected" : "admin-nav-link"
-              }
-            >
-              <Icon size={18} />
-              {name}
-            </NavLink>
-          ))}
+        <div className="rk7-admin-header-actions">
+          <Link to="/" target="_blank" rel="noreferrer">View website <ArrowUpRight size={16} /></Link>
+          <button type="button" onClick={logout}><LogOut size={16} /> Logout</button>
+        </div>
+      </header>
+      <main className="rk7-admin-main">
+        <nav className="rk7-admin-tabs" aria-label="Content categories">
+          {adminNav.map(([name, to]) => <NavLink key={to} to={to} end className={({ isActive }) => isActive ? "active" : ""}>{({ isActive }) => <>{isActive && <motion.span layoutId="rk7-admin-active-tab" className="rk7-admin-tab-highlight" transition={reducedMotion ? { duration: 0 } : { type: "spring", stiffness: 440, damping: 36, mass: 0.8 }} />}<span className="rk7-admin-tab-label">{name}</span></>}</NavLink>)}
         </nav>
-        <div className="sidebar-bottom">
-          <span className="admin-avatar">RK</span>
-          <span>
-            <b>RK7 Admin</b>
-            <small>Administrator</small>
-          </span>
-          <button onClick={logout} title="Log out">
-            <LogOut size={17} />
-          </button>
-        </div>
-      </aside>
-      <div className="admin-main">
-        <header className="admin-topbar">
-          <button className="admin-menu" onClick={() => setOpen(!open)}>
-            <Menu />
-          </button>
-          <div>
-            <span className="admin-crumb">CONTENT /</span> {title}
-          </div>
-          <Link to="/" target="_blank">
-            View website <ArrowUpRight size={15} />
-          </Link>
-        </header>
-        <div className="admin-content">
-          <Routes>
-            <Route path="/admin/tools" element={<ToolsAdmin />} />
-            <Route
-              path="/admin/construction"
-              element={<ImageCollectionAdmin kind="Construction" />}
-            />
-            <Route
-              path="/admin/events"
-              element={<ImageCollectionAdmin kind="Events" />}
-            />
-            <Route path="*" element={<Navigate to="/admin/tools" replace />} />
-          </Routes>
-        </div>
-      </div>
+        <Outlet />
+      </main>
+      {logoutError && <Notice animated message={logoutError} onClose={() => setLogoutError("")} />}
     </div>
   );
+}
+function ContentAdmin({ category }) {
+  const { entries, loading, error, reload } = useContentEntries(category);
+  const [draft, setDraft] = useState(null);
+  const [notice, setNotice] = useState("");
+  const [saveError, setSaveError] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [progress, setProgress] = useState(null);
+  const [pendingCleanup, setPendingCleanup] = useState([]);
+  const [previewEntry, setPreviewEntry] = useState(null);
+  const inputRef = useRef(null);
+  const draftRef = useRef(null);
+  const isTool = category === "tools";
+  const title = categoryLabel(category);
+
+  useEffect(() => { draftRef.current = draft; }, [draft]);
+  useEffect(() => () => {
+    draftRef.current?.images?.forEach((image) => { if (image.kind === "new") URL.revokeObjectURL(image.url); });
+  }, []);
+
+  function disposeDraft(value = draft) {
+    value?.images?.forEach((image) => { if (image.kind === "new") URL.revokeObjectURL(image.url); });
+  }
+  function beginCreate() {
+    setSaveError("");
+    setDraft({ entry: null, description: "", images: [] });
+  }
+  function beginEdit(entry) {
+    setSaveError("");
+    setDraft({ entry, description: entry.description || "", images: entry.images.map((image) => ({ kind: "existing", image })) });
+  }
+  function closeDraft() {
+    disposeDraft();
+    setDraft(null);
+    setSaveError("");
+    setProgress(null);
+  }
+  function addFiles(fileList) {
+    const files = [...(fileList || [])];
+    const errors = files.map(validateImage).filter(Boolean);
+    if (errors.length) { setSaveError(errors.join(" ")); return; }
+    setSaveError("");
+    setDraft((current) => {
+      if (!current) return current;
+      const seen = new Set(current.images.filter((item) => item.kind === "new").map((item) => `${item.file.name}:${item.file.size}:${item.file.lastModified}`));
+      const additions = files.filter((file) => {
+        const key = `${file.name}:${file.size}:${file.lastModified}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      }).map((file) => ({ kind: "new", file, url: URL.createObjectURL(file), key: crypto.randomUUID() }));
+      return { ...current, images: [...current.images, ...additions] };
+    });
+  }
+  function removeDraftImage(index) {
+    setDraft((current) => {
+      const image = current.images[index];
+      if (image?.kind === "new") URL.revokeObjectURL(image.url);
+      return { ...current, images: current.images.filter((_, position) => position !== index) };
+    });
+  }
+  function moveDraftImage(index, offset) {
+    setDraft((current) => {
+      const nextIndex = index + offset;
+      if (nextIndex < 0 || nextIndex >= current.images.length) return current;
+      const images = [...current.images];
+      [images[index], images[nextIndex]] = [images[nextIndex], images[index]];
+      return { ...current, images };
+    });
+  }
+  async function saveDraft(event) {
+    event.preventDefault();
+    if (!draft?.images.length) { setSaveError("Add at least one image before saving."); return; }
+    setBusy(true);
+    setSaveError("");
+    setProgress(null);
+    const onProgress = (next) => setProgress(next);
+    try {
+      if (draft.entry) {
+        const result = await updateContentEntry({ entry: draft.entry, description: draft.description, imageOrder: draft.images, onProgress });
+        if (result.cleanupPaths?.length) setPendingCleanup((current) => [...new Set([...current, ...result.cleanupPaths])]);
+      } else {
+        await createContentEntry({ category, description: draft.description, files: draft.images.map((item) => item.file), onProgress });
+      }
+      disposeDraft();
+      setDraft(null);
+      setNotice(`${title} photos saved.`);
+      await reload();
+    } catch (saveFailure) {
+      if (saveFailure.cleanupPaths?.length) setPendingCleanup((current) => [...new Set([...current, ...saveFailure.cleanupPaths])]);
+      setSaveError(saveFailure.message || "Could not save these photos. Please try again.");
+    } finally {
+      setBusy(false);
+      setProgress(null);
+    }
+  }
+  async function deleteEntry(entry) {
+    const label = entry.description ? `“${entry.description}”` : `this ${title.toLowerCase()} photo group`;
+    if (!window.confirm(`Delete ${label}? This removes all its photos.`)) return;
+    setBusy(true);
+    try {
+      const failedPaths = await deleteContentEntry(entry);
+      if (failedPaths.length) setPendingCleanup((current) => [...new Set([...current, ...failedPaths])]);
+      setNotice(`${title} photos deleted.`);
+      await reload();
+    } catch (deleteError) {
+      setSaveError(deleteError.message || "Could not delete this photo group.");
+    } finally { setBusy(false); }
+  }
+  async function retryCleanup() {
+    setBusy(true);
+    try {
+      await removeContentFiles(pendingCleanup);
+      setPendingCleanup([]);
+      setNotice("Pending image cleanup completed.");
+    } catch {
+      setNotice("Some stored images could not be removed yet. Try cleanup again shortly.");
+    } finally { setBusy(false); }
+  }
+
+  return <>
+    <section className="rk7-admin-category" aria-labelledby="rk7-admin-category-heading">
+      <div className="rk7-admin-category-heading">
+        <div><span className="eyebrow">{isTool ? "RENTAL PHOTOS" : `${title.toUpperCase()} PHOTOS`}</span><h2 id="rk7-admin-category-heading">{title}</h2><p><strong>{entries.length}</strong> {entries.length === 1 ? "entry" : "entries"}</p></div>
+        <button className="button button-dark rk7-admin-add" onClick={beginCreate}><Plus size={17} /> Add new</button>
+      </div>
+    {pendingCleanup.length > 0 && <div className="content-admin-cleanup" role="status"><span>{pendingCleanup.length} image file{pendingCleanup.length === 1 ? "" : "s"} still need cleanup.</span><button className="icon-button" disabled={busy} onClick={retryCleanup}>Retry cleanup</button></div>}
+    {loading ? <div className="rk7-admin-state" role="status"><span className="rk7-admin-spinner" />Loading entries…</div> : error ? <div className="rk7-admin-state rk7-admin-state-error" role="alert"><p>Could not load entries: {error}</p><button className="button button-line-dark" onClick={reload}>Retry</button></div> : !entries.length ? <div className="rk7-admin-state rk7-admin-empty"><Images size={34} strokeWidth={1.5} /><p>No entries yet. Add your first entry.</p><button className="button button-dark" onClick={beginCreate}><Plus size={17} /> Add first entry</button></div> : <div className="content-admin-grid">
+      {entries.map((entry) => <article className="content-admin-card" key={entry.id}>
+        <button type="button" className="content-admin-cover" onClick={() => setPreviewEntry(entry)} aria-label={`View all ${entry.images.length} photos`}><img src={entry.images[0]?.url} alt={`${title} cover`} loading="lazy" /><span>{entry.images.length} {entry.images.length === 1 ? "photo" : "photos"} · View</span></button>
+        <div className="content-admin-card-copy">{entry.description && <p>{entry.description}</p>}<div className="rk7-admin-card-actions"><button type="button" className="icon-button" disabled={busy} onClick={() => beginEdit(entry)}><Pencil size={15} /> Edit</button><button type="button" className="icon-button danger" disabled={busy} onClick={() => deleteEntry(entry)}><Trash2 size={15} /> Delete</button></div></div>
+      </article>)}
+    </div>}
+    </section>
+    {draft && <Modal title={`${draft.entry ? "Edit" : "Add"} ${title.toLowerCase()} photos`} onClose={() => !busy && closeDraft()}>
+      <form className="content-admin-form" onSubmit={saveDraft}>
+        <label className="field"><span>Description <small>(optional)</small></span><textarea rows="3" value={draft.description} onChange={(event) => setDraft({ ...draft, description: event.target.value })} placeholder={isTool ? "Tool name or details, if useful" : "Project or event details, if useful"} /></label>
+        <input ref={inputRef} className="content-admin-file-input" type="file" accept="image/jpeg,image/png,image/webp,image/avif" multiple onChange={(event) => { addFiles(event.target.files); event.target.value = ""; }} />
+        <button className="content-admin-drop" type="button" disabled={busy} onClick={() => inputRef.current?.click()} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); addFiles(event.dataTransfer.files); }}><Images size={19} /><b>Choose or drop photos</b><span>JPEG, PNG, WebP or AVIF · up to 5 MB each</span></button>
+        {draft.images.length > 0 && <ol className="content-admin-sort-list">{draft.images.map((item, index) => <li key={item.kind === "existing" ? item.image.id : item.key}><img src={item.kind === "existing" ? item.image.url : item.url} alt="" /><span>{item.kind === "existing" ? `Photo ${index + 1}` : item.file.name}</span><button type="button" className="icon-button" aria-label={`Move photo ${index + 1} up`} disabled={busy || index === 0} onClick={() => moveDraftImage(index, -1)}>↑</button><button type="button" className="icon-button" aria-label={`Move photo ${index + 1} down`} disabled={busy || index === draft.images.length - 1} onClick={() => moveDraftImage(index, 1)}>↓</button><button type="button" className="icon-button danger" aria-label={`Remove photo ${index + 1}`} disabled={busy} onClick={() => removeDraftImage(index)}><X size={15} /></button></li>)}</ol>}
+        {progress && <div className="content-admin-progress" role="status">Uploading {progress.complete} of {progress.total}: {progress.fileName}</div>}
+        {saveError && <small className="error" role="alert">{saveError}</small>}
+        <div className="content-admin-form-actions"><button type="button" className="button button-line-dark" disabled={busy} onClick={closeDraft}>Cancel</button><button className="button button-dark" disabled={busy}>{busy ? "Saving…" : draft.entry ? "Save changes" : "Add entry"} {!busy && <Check size={16} />}</button></div>
+      </form>
+    </Modal>}
+    <GalleryLightbox item={previewEntry} onClose={() => setPreviewEntry(null)} />
+    <Notice animated message={notice} onClose={() => setNotice("")} />
+  </>;
 }
 function AdminHeading({ eyebrow, title, copy, action }) {
   return (
@@ -1367,121 +1396,6 @@ function AdminHeading({ eyebrow, title, copy, action }) {
       </div>
       {action}
     </div>
-  );
-}
-function Dashboard() {
-  const [enquiries] = useStore("enquiries"),
-    [reviews] = useStore("reviews"),
-    [tools] = useStore("tools"),
-    [gallery] = useStore("gallery");
-  const stats = [
-    ["Total enquiries", enquiries.length, ClipboardList],
-    [
-      "New enquiries",
-      enquiries.filter((x) => x.status === "New").length,
-      Clock3,
-    ],
-    [
-      "Pending reviews",
-      reviews.filter((x) => x.status === "Pending").length,
-      MessageSquareText,
-    ],
-    ["Published tools", tools.filter((x) => x.published).length, Wrench],
-    ["Gallery images", gallery.length, Images],
-  ];
-  return (
-    <>
-      <AdminHeading
-        eyebrow={new Intl.DateTimeFormat("en-IN", {
-          weekday: "long",
-          month: "long",
-          day: "numeric",
-        })
-          .format(new Date())
-          .toUpperCase()}
-        title="Good morning."
-        copy="Here’s what’s happening across your RK7 website today."
-      />
-      <div className="stats-grid">
-        {stats.map(([label, n, I]) => (
-          <div className="stat-card" key={label}>
-            <span>{label}</span>
-            <b>{n}</b>
-            <I size={18} />
-          </div>
-        ))}
-      </div>
-      <div className="dashboard-grid">
-        <div className="admin-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="eyebrow">LATEST</span>
-              <h3>Recent enquiries</h3>
-            </div>
-            <Link to="/admin/enquiries">
-              View all <ArrowRight size={14} />
-            </Link>
-          </div>
-          {enquiries.slice(0, 4).map((e) => (
-            <div className="recent-row" key={e.id}>
-              <span className="row-avatar">
-                {e.name
-                  .split(" ")
-                  .map((x) => x[0])
-                  .join("")
-                  .slice(0, 2)}
-              </span>
-              <span>
-                <b>{e.name}</b>
-                <small>
-                  {e.service} · {e.date}
-                </small>
-              </span>
-              <Status status={e.status} />
-            </div>
-          ))}
-        </div>
-        <div className="admin-panel">
-          <div className="panel-heading">
-            <div>
-              <span className="eyebrow">NEEDS A LOOK</span>
-              <h3>Review moderation</h3>
-            </div>
-            <Link to="/admin/reviews">
-              View all <ArrowRight size={14} />
-            </Link>
-          </div>
-          {reviews.filter((x) => x.status === "Pending").length ? (
-            reviews
-              .filter((x) => x.status === "Pending")
-              .slice(0, 3)
-              .map((r) => (
-                <div className="recent-review" key={r.id}>
-                  <b>{r.name}</b>
-                  <span>
-                    {"★".repeat(r.rating)} · {r.service}
-                  </span>
-                  <p>{r.review}</p>
-                </div>
-              ))
-          ) : (
-            <div className="admin-empty">
-              All caught up. No pending reviews.
-            </div>
-          )}
-        </div>
-      </div>
-      <div className="quick-links">
-        <span className="eyebrow">QUICK ACCESS</span>
-        {adminNav.slice(1).map(([n, to, I]) => (
-          <Link key={to} to={to}>
-            <I size={17} />
-            {n}
-            <ArrowUpRight size={15} />
-          </Link>
-        ))}
-      </div>
-    </>
   );
 }
 function Status({ status }) {
@@ -1582,447 +1496,6 @@ function ServicesAdmin() {
             </label>
             <button className="button button-dark" onClick={commit}>
               Save changes <Check size={16} />
-            </button>
-          </div>
-        </Modal>
-      )}
-      <Notice message={notice} onClose={() => setNotice("")} />
-    </>
-  );
-}
-function LegacyToolsAdmin() {
-  return null;
-}
-function ImageUpload({ onImage }) {
-  return (
-    <label className="upload-label">
-      Choose a local image
-      <input
-        type="file"
-        accept="image/*"
-        onChange={(e) => {
-          const f = e.target.files?.[0];
-          if (!f) return;
-          const reader = new FileReader();
-          reader.onload = () => onImage(reader.result);
-          reader.readAsDataURL(f);
-        }}
-      />
-    </label>
-  );
-}
-function ToolsAdmin() {
-  const [items, save] = useStore("tools"),
-    [editing, setEditing] = useState(null),
-    [notice, setNotice] = useState(""),
-    [error, setError] = useState("");
-  const blank = { id: -1, name: "", image: "", published: true };
-  function commit() {
-    if (!editing.image) {
-      setError("Choose an image before saving.");
-      return;
-    }
-    const item = {
-      id: editing.id === -1 ? Date.now() : editing.id,
-      image: editing.image,
-      name: editing.name.trim(),
-      published: true,
-    };
-    save(
-      editing.id === -1
-        ? [item, ...items]
-        : items.map((x) => (x.id === editing.id ? item : x)),
-    );
-    setEditing(null);
-    setError("");
-    setNotice("Tool saved.");
-  }
-  return (
-    <>
-      <AdminHeading
-        eyebrow="RENTAL PHOTOS"
-        title="Tools"
-        copy="Add a tool photo. A name is optional."
-        action={
-          <button
-            className="button button-dark"
-            onClick={() => {
-              setEditing({ ...blank });
-              setError("");
-            }}
-          >
-            <Plus size={16} /> Add tool
-          </button>
-        }
-      />
-      <div className="admin-tool-grid">
-        {items.map((t) => (
-          <article className="admin-tool-card" key={t.id}>
-            <img src={t.image} alt={t.name || "Tool"} />
-            <div>
-              <span className="eyebrow">TOOL</span>
-              <h3>{t.name || "Untitled tool"}</h3>
-              <div className="tool-admin-foot">
-                <span />
-                <span>
-                  <button
-                    className="icon-button"
-                    onClick={() => {
-                      setEditing({
-                        id: t.id,
-                        name: t.name || "",
-                        image: t.image,
-                      });
-                      setError("");
-                    }}
-                  >
-                    <Pencil size={15} /> Edit
-                  </button>
-                  <button
-                    className="icon-button danger"
-                    onClick={() => save(items.filter((x) => x.id !== t.id))}
-                  >
-                    <Trash2 size={15} /> Delete
-                  </button>
-                </span>
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
-      {!items.length && (
-        <div className="admin-empty">
-          No tools yet. Add a photo to get started.
-        </div>
-      )}
-      {editing && (
-        <Modal
-          title={editing.id === -1 ? "Add tool" : "Edit tool"}
-          onClose={() => setEditing(null)}
-        >
-          <div className="edit-form">
-            <label className="field">
-              <span>
-                Tool name <small>(optional)</small>
-              </span>
-              <input
-                value={editing.name}
-                onChange={(e) =>
-                  setEditing({ ...editing, name: e.target.value })
-                }
-                placeholder="e.g. Concrete mixer"
-              />
-            </label>
-            <ImageUpload
-              onImage={(image) => {
-                setEditing({ ...editing, image });
-                setError("");
-              }}
-            />
-            <small className="form-note">A photo is required.</small>
-            {editing.image && (
-              <img
-                className="edit-preview"
-                src={editing.image}
-                alt="Tool preview"
-              />
-            )}
-            {error && <small className="error">{error}</small>}
-            <button className="button button-dark" onClick={commit}>
-              Save tool <Check size={16} />
-            </button>
-          </div>
-        </Modal>
-      )}
-      <Notice message={notice} onClose={() => setNotice("")} />
-    </>
-  );
-}
-function ImageCollectionAdmin({ kind }) {
-  const [all, save] = useStore("gallery"),
-    [editing, setEditing] = useState(null),
-    [notice, setNotice] = useState(""),
-    [error, setError] = useState("");
-  const items = all.filter((x) => x.category === kind);
-  const blank = {
-    id: -1,
-    title: "",
-    description: "",
-    category: kind,
-    image: "",
-    published: true,
-  };
-  function commit() {
-    if (!editing.image) {
-      setError("Choose an image before saving.");
-      return;
-    }
-    const item = {
-      ...editing,
-      id: editing.id === -1 ? Date.now() : editing.id,
-      title: kind === "Construction" ? editing.title.trim() : "",
-      description: editing.description.trim(),
-      category: kind,
-      published: true,
-    };
-    save(
-      editing.id === -1
-        ? [item, ...all]
-        : all.map((x) => (x.id === editing.id ? item : x)),
-    );
-    setEditing(null);
-    setError("");
-    setNotice(`${kind} image saved.`);
-  }
-  const isConstruction = kind === "Construction";
-  return (
-    <>
-      <AdminHeading
-        eyebrow={isConstruction ? "CONSTRUCTION SITES" : "EVENT PHOTOS"}
-        title={isConstruction ? "Construction" : "Events"}
-        copy={
-          isConstruction
-            ? "Manage site photos, with an optional site name and description."
-            : "Manage event photos with an optional description."
-        }
-        action={
-          <button
-            className="button button-dark"
-            onClick={() => {
-              setEditing({ ...blank });
-              setError("");
-            }}
-          >
-            <Plus size={16} /> Add image
-          </button>
-        }
-      />
-      <div className="admin-gallery-grid">
-        {items.map((i) => (
-          <article key={i.id}>
-            <img src={i.image} alt={i.title || `${kind} photo`} />
-            <div>
-              {isConstruction && <h3>{i.title || "Unnamed site"}</h3>}
-              {i.description && <p>{i.description}</p>}
-              <div className="tool-admin-foot">
-                <span className="eyebrow">{kind.toUpperCase()}</span>
-                <span>
-                  <button
-                    className="icon-button"
-                    onClick={() => {
-                      setEditing({ ...i });
-                      setError("");
-                    }}
-                  >
-                    <Pencil size={15} /> Edit
-                  </button>
-                  <button
-                    className="icon-button danger"
-                    onClick={() => save(all.filter((x) => x.id !== i.id))}
-                  >
-                    <Trash2 size={15} /> Delete
-                  </button>
-                </span>
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
-      {!items.length && (
-        <div className="admin-empty">
-          No {kind.toLowerCase()} images yet. Add an image to get started.
-        </div>
-      )}
-      {editing && (
-        <Modal
-          title={`${editing.id === -1 ? "Add" : "Edit"} ${kind.toLowerCase()} image`}
-          onClose={() => setEditing(null)}
-        >
-          <div className="edit-form">
-            {isConstruction && (
-              <label className="field">
-                <span>
-                  Site name <small>(optional)</small>
-                </span>
-                <input
-                  value={editing.title || ""}
-                  onChange={(e) =>
-                    setEditing({ ...editing, title: e.target.value })
-                  }
-                  placeholder="e.g. Riverside residence"
-                />
-              </label>
-            )}
-            <label className="field">
-              <span>
-                Description <small>(optional)</small>
-              </span>
-              <textarea
-                rows="3"
-                value={editing.description || ""}
-                onChange={(e) =>
-                  setEditing({ ...editing, description: e.target.value })
-                }
-                placeholder="Add a short description"
-              />
-            </label>
-            <ImageUpload
-              onImage={(image) => {
-                setEditing({ ...editing, image });
-                setError("");
-              }}
-            />
-            <small className="form-note">An image is required.</small>
-            {editing.image && (
-              <img
-                className="edit-preview"
-                src={editing.image}
-                alt="Image preview"
-              />
-            )}
-            {error && <small className="error">{error}</small>}
-            <button className="button button-dark" onClick={commit}>
-              Save image <Check size={16} />
-            </button>
-          </div>
-        </Modal>
-      )}
-      <Notice message={notice} onClose={() => setNotice("")} />
-    </>
-  );
-}
-function GalleryAdmin() {
-  const [items, save] = useStore("gallery"),
-    [editing, setEditing] = useState(null),
-    [notice, setNotice] = useState("");
-  const fresh = {
-    id: -1,
-    title: "",
-    category: "Construction",
-    description: "",
-    image:
-      "https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=1200&q=85",
-    published: true,
-  };
-  function commit() {
-    save(
-      editing.id === -1
-        ? [{ ...editing, id: Date.now() }, ...items]
-        : items.map((x) => (x.id === editing.id ? editing : x)),
-    );
-    setEditing(null);
-    setNotice("Gallery saved. Public gallery is updated.");
-  }
-  return (
-    <>
-      <AdminHeading
-        eyebrow="PROJECT PHOTOGRAPHY"
-        title="Gallery"
-        copy="Curate the work and moments shared on the public site."
-        action={
-          <button
-            className="button button-dark"
-            onClick={() => setEditing({ ...fresh })}
-          >
-            <Plus size={16} /> Add image
-          </button>
-        }
-      />
-      <div className="admin-gallery-grid">
-        {items.map((i) => (
-          <article key={i.id}>
-            <img src={i.image} alt="" />
-            <div>
-              <span className="eyebrow">{i.category}</span>
-              <h3>{i.title}</h3>
-              <div className="tool-admin-foot">
-                <Status status={i.published ? "Published" : "Unpublished"} />
-                <span>
-                  <button
-                    className="icon-button"
-                    onClick={() => setEditing({ ...i })}
-                  >
-                    <Pencil size={15} />
-                  </button>
-                  <button
-                    className="icon-button danger"
-                    onClick={() => save(items.filter((x) => x.id !== i.id))}
-                  >
-                    <Trash2 size={15} />
-                  </button>
-                  <button
-                    className="icon-button"
-                    onClick={() =>
-                      save(
-                        items.map((x) =>
-                          x.id === i.id ? { ...x, published: !x.published } : x,
-                        ),
-                      )
-                    }
-                  >
-                    {i.published ? <EyeOff size={15} /> : <Eye size={15} />}
-                  </button>
-                </span>
-              </div>
-            </div>
-          </article>
-        ))}
-      </div>
-      {editing && (
-        <Modal
-          title={editing.id === -1 ? "Add gallery image" : "Edit gallery image"}
-          onClose={() => setEditing(null)}
-        >
-          <div className="edit-form">
-            <Field
-              label="Image title"
-              value={editing.title}
-              onChange={(v) => setEditing({ ...editing, title: v })}
-            />
-            <label className="field">
-              <span>Category</span>
-              <select
-                value={editing.category}
-                onChange={(e) =>
-                  setEditing({ ...editing, category: e.target.value })
-                }
-              >
-                {["Construction", "Events", "Tools"].map((x) => (
-                  <option key={x}>{x}</option>
-                ))}
-              </select>
-            </label>
-            <label className="field">
-              <span>Description</span>
-              <textarea
-                rows="3"
-                value={editing.description}
-                onChange={(e) =>
-                  setEditing({ ...editing, description: e.target.value })
-                }
-              />
-            </label>
-            <Field
-              label="Image URL"
-              value={editing.image}
-              onChange={(v) => setEditing({ ...editing, image: v })}
-            />
-            <ImageUpload
-              onImage={(image) => setEditing({ ...editing, image })}
-            />
-            <img className="edit-preview" src={editing.image} alt="Preview" />
-            <label className="check-label">
-              <input
-                type="checkbox"
-                checked={editing.published}
-                onChange={(e) =>
-                  setEditing({ ...editing, published: e.target.checked })
-                }
-              />{" "}
-              Published on public site
-            </label>
-            <button className="button button-dark" onClick={commit}>
-              Save image <Check size={16} />
             </button>
           </div>
         </Modal>
@@ -2272,42 +1745,65 @@ function ReviewsAdmin() {
   );
 }
 function ToolsPage() {
-  const [tools] = useStore("tools");
-  const [q, setQ] = useState("");
+  const { entries, loading, error, reload } = useContentEntries("tools");
   const [selected, setSelected] = useState(null);
-  const shown = tools.filter(
-    (t) => t.published !== false && (t.name || "").toLowerCase().includes(q.toLowerCase()),
-  );
   return (
     <>
       <PageHero eyebrow="Tools for the work ahead" title={<>Get the gear.<br/><em>Get on with it.</em></>} image={photo("photo-1504307651254-35680f356dfd")} copy="Reliable equipment, straightforward enquiries and a local team ready to help you find the right fit." />
       <section className="tool-listing section">
-        <div className="listing-head">
-          <Reveal as="div"><span className="eyebrow">THE RENTAL SHELF</span><SplitWords as="h2">Good tools make<br/><em>good work easier.</em></SplitWords></Reveal>
-          <Reveal as="p" delay={0.1}>Need a hand choosing? Give us a call and we’ll help you work out what’s right.</Reveal>
-        </div>
-        <Reveal as="div" className="filter-row" delay={0.12}><div className="search-box"><Search size={17}/><input value={q} onChange={e=>setQ(e.target.value)} placeholder="Find a tool…"/></div></Reveal>
-        <Stagger as="div" className="tool-grid">
-          <AnimatePresence initial={false} mode="sync">
-            {shown.map(t=><StaggerItem as="article" className="tool-card" key={t.id} layout exit={{opacity:0,transition:{duration:.18}}} transition={{layout:{duration:.25}}}><button className="tool-image" onClick={()=>setSelected(t)}><img src={t.image} alt={t.name||"Tool"} loading="lazy" decoding="async"/><span>View photo <ArrowUpRight size={15}/></span></button><div className="tool-card-body"><h3>{t.name||"Tool"}</h3><div className="tool-card-foot"><span/><Button to="/contact?service=Rent%20Tools" variant="line-dark">Enquire <ArrowRight size={15}/></Button></div></div></StaggerItem>)}
-          </AnimatePresence>
-        </Stagger>
-        {!shown.length&&<div className="empty-state">No tools match that search.</div>}
+        {loading && <p className="content-state">Loading tools…</p>}
+        {error && <p className="content-state" role="alert">{error} <button className="text-link" onClick={reload}>Try again</button></p>}
+        {!loading && !error && !entries.length && <p className="content-state">No tools are available right now.</p>}
+        {!loading && !error && entries.length > 0 && <Stagger as="div" className="tool-grid">
+          {entries.map((entry) => <StaggerItem as="article" className="tool-card" key={entry.id}>
+            <button className="tool-image" onClick={() => setSelected(entry)} aria-label={`View ${entry.images.length} ${entry.images.length === 1 ? "tool photo" : "tool photos"}`}>
+              <img src={entry.images[0].url} alt="Tool rental" loading="lazy" decoding="async" onError={(event) => event.currentTarget.parentElement?.classList.add("is-unavailable")} />
+              <span>View photo <ArrowUpRight size={15}/></span>
+            </button>
+            {entry.description && <div className="tool-card-body"><p>{entry.description}</p></div>}
+          </StaggerItem>)}
+        </Stagger>}
       </section>
-      <AnimatePresence>{selected&&<Modal animated key={selected.id} title={selected.name||"Tool"} onClose={()=>setSelected(null)}><img className="modal-photo" src={selected.image} alt={selected.name||"Tool"}/><Button to="/contact?service=Rent%20Tools" onClick={()=>setSelected(null)}>Enquire <ArrowRight size={16}/></Button></Modal>}</AnimatePresence>
+      <GalleryLightbox item={selected} onClose={() => setSelected(null)} />
       <ContactBand />
     </>
   );
 }
 
 function ServicePage({ id }) {
-  const [services] = useStore("services"), [gallery] = useStore("gallery");
+  const [services] = useStore("services");
+  const { entries, loading, error, reload } = useContentEntries(id);
+  const [selectedId, setSelectedId] = useState(null);
   const s = services.find(x => x.id === id);
-  if (!s?.published) return <div className="empty-public">This service is currently unavailable. <Link to="/contact">Contact our team</Link></div>;
   const event = id === "events", kind = event ? "Events" : "Construction";
-  const imgs = gallery.filter(g => g.published !== false && g.category === kind).slice(0, 3);
-  const offerings = event ? ["Weddings & receptions", "Corporate gatherings", "Community celebrations", "Private occasions"] : ["New home construction", "Renovation & extensions", "Commercial projects", "Finishing & interiors"];
-  return <><PageHero eyebrow={s.eyebrow} title={event ? <>Good days deserve<br/><em>good planning.</em></> : <>A solid start.<br/><em>A lasting finish.</em></>} image={imgs[0]?.image || s.image} copy={s.description}/><section className="service-intro section"><div className="eyebrow">MADE FOR YOUR PLANS</div><div><h2>{s.title}, with <em>care at every step.</em></h2><p>{s.content}</p><p>We begin with a conversation, shape a clear plan together, then take care of the details with a team you can count on.</p><Button to="/contact">Tell us what you need <ArrowRight size={16}/></Button></div></section><section className="offering-section"><div><span className="eyebrow">HOW WE CAN HELP</span><h2>Made to fit<br/><em>your occasion.</em></h2></div><div className="offering-list">{offerings.map((x,i)=><div key={x}><span>0{i+1}</span><h3>{x}</h3><ArrowUpRight size={18}/></div>)}</div></section><section className="work-section section"><div className="work-heading"><SectionTitle eyebrow="A FEW RECENT STORIES" title="Care you can see."/><Link to="/gallery" className="text-link">See the gallery <ArrowRight size={16}/></Link></div><div className="work-grid">{imgs.map((g,i)=><Link to="/gallery" className={`work-item work-item-${i+1}`} key={g.id}><img src={g.image} alt={g.title || `${kind} photo`}/><div><span>{kind}</span><h3>{g.title || (event ? "Event photo" : "Site photo")}</h3>{g.description&&<p>{g.description}</p>}</div></Link>)}</div></section><ContactBand/></>;
+  const heading = event ? "Our events" : "Our construction work";
+  const contactHeading = event ? "Planning your next celebration?" : "Planning your next build?";
+  if (!s?.published) return <div className="empty-public">This service is currently unavailable. <a href={`https://wa.me/${WA}`} target="_blank" rel="noreferrer">Contact our team</a></div>;
+  const selected = entries.find((entry) => entry.id === selectedId) || null;
+
+  return <>
+    <PageHero eyebrow={s.eyebrow} title={event ? <>Good days deserve<br/><em>good planning.</em></> : <>A solid start.<br/><em>A lasting finish.</em></>} image={s.image} copy={s.description}/>
+    <section className="service-portfolio section" aria-labelledby="service-portfolio-heading">
+      <h2 id="service-portfolio-heading" className="service-portfolio-heading">{heading}</h2>
+      {loading && <p className="service-gallery-empty">Loading photos…</p>}
+      {error && <p className="service-gallery-empty" role="alert">{error} <button className="text-link" onClick={reload}>Try again</button></p>}
+      {!loading && !error && !entries.length && <p className="service-gallery-empty">No {event ? "event" : "construction"} photos are available yet.</p>}
+      {!loading && !error && entries.length > 0 && <Stagger as="div" className="service-photo-grid">
+        {entries.map((entry) => <StaggerItem as="button" type="button" className="service-photo-card" key={entry.id} onClick={() => setSelectedId(entry.id)} aria-label={`View ${entry.images.length} ${kind.toLowerCase()} photos${entry.description ? `: ${entry.description}` : ""}`}>
+          <span className={`service-photo-frame${entry.images[0]?.url ? "" : " is-unavailable"}`}>
+            {entry.images[0]?.url && <img src={entry.images[0].url} alt={`${kind} photo`} loading="lazy" decoding="async" onError={(event) => event.currentTarget.parentElement?.classList.add("is-unavailable")} />}
+            <span className="service-photo-fallback">Photo unavailable</span>
+          </span>
+          {entry.description && <span className="service-photo-caption"><span>{entry.description}</span></span>}
+        </StaggerItem>)}
+      </Stagger>}
+    </section>
+    <section className="service-portfolio-cta">
+      <h2>{contactHeading}</h2>
+      <Button to={`https://wa.me/${WA}`} target="_blank" rel="noreferrer" variant="dark">Talk to our team <ArrowRight size={16}/></Button>
+    </section>
+    <GalleryLightbox item={selected} onClose={() => setSelectedId(null)} />
+  </>;
 }
 
 function App() {
@@ -2318,7 +1814,15 @@ function App() {
   return (
     <Routes>
       <Route path="/admin/login" element={<AdminLogin />} />
-      <Route path="/admin/*" element={<AdminGuard />} />
+      <Route path="/admin" element={<AdminGuard />}>
+        <Route element={<AdminLayout />}>
+          <Route index element={<Navigate to="tools" replace />} />
+          <Route path="tools" element={<ContentAdmin category="tools" />} />
+          <Route path="construction" element={<ContentAdmin category="construction" />} />
+          <Route path="events" element={<ContentAdmin category="events" />} />
+          <Route path="*" element={<Navigate to="/admin/tools" replace />} />
+        </Route>
+      </Route>
       <Route path="/*" element={<PublicLayout />} />
     </Routes>
   );
