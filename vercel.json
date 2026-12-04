@@ -1,0 +1,10 @@
+{
+  "functions": {
+    "api/chatbot/live.ts": {
+      "maxDuration": 300
+    },
+    "api/chatbot/text.ts": {
+      "maxDuration": 60
+    }
+  }
+}
