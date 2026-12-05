@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion, useReducedMotion, useScroll, useTransform } from "framer-motion";
+import { AnimatePresence, motion, useMotionValue, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import {
   Link,
   NavLink,
@@ -59,55 +59,25 @@ const PHONE = "+91 97443 65509",
   MAP_EMBED_URL = "https://maps.google.com/maps?q=Manjeri-Kuttippara%20%E2%80%93%20Cherukode-Wandoor%20Road%2C%20Cherukulam%2C%20Kuttipara%2C%20Kerala%20676122&output=embed",
   ADDRESS = "Manjeri-Kuttippara – Cherukode-Wandoor Road, Cherukulam, Kuttipara, Kerala 676122";
 const categoryLabel = (category) => ({ tools: "Tools", construction: "Construction", events: "Events" })[category] || category;
-const HERO_SCENES = [
-  {
-    title: "We build.",
-    description: "Bringing spaces, celebrations and projects to life.",
-    image: "/hero-images/construction.png",
-    position: "center 55%",
-    actions: true,
-    scrollCue: true,
-  },
-  {
-    title: "We create.",
-    description: "Weddings, gatherings and occasions, planned end to end.",
-    image: "/hero-images/events.png",
-    position: "center 52%",
-  },
-  {
-    title: "We equip.",
-    description: "Reliable equipment and straightforward enquiries.",
-    image: "/hero-images/tools.png",
-    position: "center 50%",
-    actions: true,
-  },
-];
-
-const sceneContainerVariants = {
-  hidden: {},
-  visible: { transition: { staggerChildren: 0.04 } },
-};
-const sceneContentVariants = {
-  hidden: {},
-  visible: { transition: { delayChildren: 0.1, staggerChildren: 0.14 } },
-};
-const sceneFadeVariants = {
-  hidden: { opacity: 0, y: 14 },
-  visible: { opacity: 1, y: 0, transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] } },
-};
-const sceneHeadlineVariants = {
-  hidden: { opacity: 0, y: 46 },
+const HERO_COMBINED_IMAGE = "/hero-images/combined-image.png";
+const heroRevealVariants = {
+  hidden: { opacity: 0, y: 32 },
   visible: { opacity: 1, y: 0, transition: { duration: 0.72, ease: [0.22, 1, 0.36, 1] } },
 };
-const scenePhotoVariants = {
-  hidden: { scale: 1.045 },
-  visible: { scale: 1, transition: { duration: 1.15, ease: [0.22, 1, 0.36, 1] } },
+const heroTitleGroupVariants = {
+  hidden: {},
+  visible: { transition: { delayChildren: 0.12, staggerChildren: 0.17 } },
 };
-const staticSceneContainerVariants = { hidden: {}, visible: {} };
-const staticSceneContentVariants = { hidden: {}, visible: { transition: { delayChildren: 0, staggerChildren: 0 } } };
-const staticSceneFadeVariants = { hidden: { opacity: 1, y: 0 }, visible: { opacity: 1, y: 0, transition: { duration: 0 } } };
-const staticSceneHeadlineVariants = { hidden: { opacity: 1, y: 0 }, visible: { opacity: 1, y: 0, transition: { duration: 0 } } };
-const staticScenePhotoVariants = { hidden: { scale: 1 }, visible: { scale: 1, transition: { duration: 0 } } };
+const heroSceneListVariants = {
+  hidden: {},
+  visible: { transition: { delayChildren: 0.08, staggerChildren: 0.28 } },
+};
+const heroSceneItemVariants = { hidden: {}, visible: {} };
+const heroMobileSceneListVariants = { hidden: {}, visible: {} };
+const heroDetailsVariants = {
+  hidden: {},
+  visible: { transition: { delayChildren: 1.55, staggerChildren: 0.12 } },
+};
 const useStore = (key) => {
   const [value, setValue] = useState(() => readData(key));
   const save = (next) => {
@@ -353,104 +323,115 @@ function PublicLayout() {
 }
 function HomeHero({ reducedMotion }) {
   const heroRef = useRef(null);
-  const sceneRefs = useRef([]);
-  const visibleRatios = useRef(new Map());
-  const [activeScene, setActiveScene] = useState(0);
-  const [heroVisible, setHeroVisible] = useState(true);
-  const motionProps = reducedMotion
-    ? { initial: false, animate: "visible" }
-    : { initial: "hidden", whileInView: "visible", viewport: { once: true, amount: 0.5 } };
-  const containerVariants = reducedMotion ? staticSceneContainerVariants : sceneContainerVariants;
-  const contentVariants = reducedMotion ? staticSceneContentVariants : sceneContentVariants;
-  const fadeVariants = reducedMotion ? staticSceneFadeVariants : sceneFadeVariants;
-  const headlineVariants = reducedMotion ? staticSceneHeadlineVariants : sceneHeadlineVariants;
-  const photoVariants = reducedMotion ? staticScenePhotoVariants : scenePhotoVariants;
+  const scrollProgress = useMotionValue(0);
+  const imageY = useTransform(scrollProgress, [0, 1], ["-2%", "2%"]);
+  const imageScale = useTransform(scrollProgress, [0, 1], [1.02, 1.055]);
+  const mobileImageY = useTransform(scrollProgress, [0, 1], ["-0.5%", "0.5%"]);
+  const mobileImageScale = useTransform(scrollProgress, [0, 1], [1.02, 1.04]);
+  const shadeOpacity = useTransform(scrollProgress, [0, 1], [0, 0.38]);
+  const detailsOpacity = useTransform(scrollProgress, [0, 0.86], [1, 0]);
+  const detailsY = useTransform(scrollProgress, [0, 0.86], [0, -16]);
+  const titles = [
+    "We build.",
+    "We create.",
+    "We equip.",
+  ];
 
   useEffect(() => {
-    if (!("IntersectionObserver" in window)) return undefined;
-    const heroObserver = new IntersectionObserver(([entry]) => {
-      setHeroVisible(entry.isIntersecting);
-    });
-    const sceneObserver = new IntersectionObserver((entries) => {
-      entries.forEach((entry) => {
-        const index = Number(entry.target.dataset.sceneIndex);
-        if (entry.isIntersecting) visibleRatios.current.set(index, entry.intersectionRatio);
-        else visibleRatios.current.delete(index);
-      });
-      const mostVisible = [...visibleRatios.current.entries()].sort((a, b) => b[1] - a[1])[0];
-      if (mostVisible) setActiveScene((current) => current === mostVisible[0] ? current : mostVisible[0]);
-    }, { threshold: [0, 0.2, 0.4, 0.5, 0.6, 0.8, 1] });
-
-    if (heroRef.current) heroObserver.observe(heroRef.current);
-    sceneRefs.current.forEach((scene) => { if (scene) sceneObserver.observe(scene); });
-    return () => {
-      heroObserver.disconnect();
-      sceneObserver.disconnect();
-      visibleRatios.current.clear();
+    if (reducedMotion) return undefined;
+    let frame = 0;
+    const updateProgress = () => {
+      frame = 0;
+      const hero = heroRef.current;
+      if (!hero) return;
+      const documentTop = hero.getBoundingClientRect().top + window.scrollY;
+      const heroHeight = Math.max(1, hero.offsetHeight);
+      const progress = Math.min(1, Math.max(0, (window.scrollY - documentTop) / heroHeight));
+      scrollProgress.set(progress);
     };
-  }, []);
+    const scheduleUpdate = () => {
+      if (!frame) frame = window.requestAnimationFrame(updateProgress);
+    };
+
+    updateProgress();
+    window.addEventListener("scroll", scheduleUpdate, { passive: true });
+    window.addEventListener("resize", scheduleUpdate, { passive: true });
+    return () => {
+      window.removeEventListener("scroll", scheduleUpdate);
+      window.removeEventListener("resize", scheduleUpdate);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
+  }, [reducedMotion, scrollProgress]);
 
   return (
-    <div ref={heroRef} className="hero-story" role="region" aria-label="RK7 services story">
-      <link rel="preload" as="image" href={HERO_SCENES[0].image} fetchPriority="high" />
-      {HERO_SCENES.map((scene, index) => {
-        const Heading = index === 0 ? motion.h1 : motion.h2;
-        return (
-          <motion.section
-            key={scene.image}
-            id={`rk7-hero-scene-${index + 1}`}
-            ref={(node) => { sceneRefs.current[index] = node; }}
-            className="hero-story-scene"
-            data-scene-index={index}
-            aria-labelledby={`rk7-hero-title-${index + 1}`}
-            variants={containerVariants}
-            {...motionProps}
-          >
-            <motion.img
-              className="hero-story-photo"
-              src={scene.image}
-              alt=""
-              style={{ "--hero-position": scene.position }}
-              loading={index === 0 ? "eager" : "lazy"}
-              decoding="async"
-              fetchPriority={index === 0 ? "high" : "auto"}
-              variants={photoVariants}
+    <section ref={heroRef} className="hero-combined" role="region" aria-label="RK7 services">
+      <link rel="preload" as="image" href={HERO_COMBINED_IMAGE} fetchPriority="high" />
+      <motion.img
+        className="hero-combined-image"
+        src={HERO_COMBINED_IMAGE}
+        alt=""
+        aria-hidden="true"
+        loading="eager"
+        decoding="async"
+        fetchPriority="high"
+        style={{ y: reducedMotion ? 0 : imageY, scale: reducedMotion ? 1 : imageScale }}
+      />
+      <motion.div className="hero-combined-mobile-bands" aria-hidden="true" style={{ y: reducedMotion ? 0 : mobileImageY, scale: reducedMotion ? 1 : mobileImageScale }}>
+        {["0%", "47%", "100%"].map((position) => (
+          <div key={position} className="hero-combined-mobile-band" style={{ "--hero-band-position": position, backgroundImage: `url(${HERO_COMBINED_IMAGE})` }} />
+        ))}
+      </motion.div>
+      <div className="hero-combined-shade" aria-hidden="true" />
+      <motion.div className="hero-combined-shade-deepen" aria-hidden="true" style={{ opacity: reducedMotion ? 0 : shadeOpacity }} />
+
+      <motion.div className="hero-combined-titles" variants={reducedMotion ? heroMobileSceneListVariants : heroSceneListVariants} initial={reducedMotion ? false : "hidden"} animate="visible">
+        {titles.map((scene, index) => {
+          const Heading = index === 0 ? motion.h1 : motion.h2;
+          return (
+            <HeroSceneTitle
+              key={scene}
+              title={scene}
+              index={index}
+              Heading={Heading}
+              progress={scrollProgress}
+              reducedMotion={reducedMotion}
             />
-            <div className="hero-story-shade" aria-hidden="true" />
-            <motion.div className="hero-story-content" variants={contentVariants}>
-              <Heading id={`rk7-hero-title-${index + 1}`} className="hero-story-headline" variants={headlineVariants}>
-                {scene.title}
-              </Heading>
-              <motion.p className="hero-story-description" variants={fadeVariants}>{scene.description}</motion.p>
-              {scene.actions && (
-                <motion.div className="hero-story-actions" variants={fadeVariants}>
-                  <a className="button button-hero-primary" href="#services-section">
-                    Explore our services <ArrowUpRight size={16} />
-                  </a>
-                  <Button to={`https://wa.me/${WA}`} target="_blank" rel="noreferrer" variant="line">Talk to our team</Button>
-                </motion.div>
-              )}
-            </motion.div>
-            {scene.scrollCue && <motion.span className="hero-story-scroll-cue" variants={fadeVariants}>Scroll to explore <span aria-hidden="true">↓</span></motion.span>}
-          </motion.section>
-        );
-      })}
-      {heroVisible && (
-        <nav className="hero-story-indicator" aria-label="Hero scenes">
-          {HERO_SCENES.map((scene, index) => (
-            <a
-              key={scene.title}
-              href={`#rk7-hero-scene-${index + 1}`}
-              className={activeScene === index ? "is-active" : ""}
-              aria-label={`Go to scene ${index + 1}: ${scene.title}`}
-              aria-current={activeScene === index ? "step" : undefined}
-            >
-              <span aria-hidden="true" />
-            </a>
-          ))}
-        </nav>
-      )}
-    </div>
+          );
+        })}
+      </motion.div>
+
+      <motion.div className="hero-combined-details" style={{ opacity: reducedMotion ? 1 : detailsOpacity, y: reducedMotion ? 0 : detailsY }}>
+        <motion.div className="hero-combined-details-inner" variants={heroDetailsVariants} initial={reducedMotion ? false : "hidden"} animate="visible">
+          <motion.p variants={heroRevealVariants}>
+            Bringing spaces, celebrations and projects to life.
+          </motion.p>
+          <motion.div className="hero-combined-actions" variants={heroRevealVariants}>
+            <motion.a className="button button-hero-primary hero-explore-button" href="#services-section">
+              <span className="hero-explore-label">Explore our services</span>
+              <span className="hero-explore-fill-copy" aria-hidden="true">Explore our services</span>
+              <span className="hero-explore-fill" aria-hidden="true" />
+              <span className="hero-explore-icon" aria-hidden="true">
+                <ArrowRight className="hero-explore-arrow-current" size={18} />
+                <ArrowRight className="hero-explore-arrow-enter" size={18} />
+              </span>
+            </motion.a>
+          </motion.div>
+        </motion.div>
+      </motion.div>
+    </section>
+  );
+}
+
+function HeroSceneTitle({ title, index, Heading, progress, reducedMotion }) {
+  const y = useTransform(progress, [0, 1], ["0px", `${-(1 + index * 0.8)}vw`]);
+  const x = useTransform(progress, [0, 1], ["0px", `${(index - 1) * 1.5}vw`]);
+  const opacity = useTransform(progress, [0, 0.88], [1, 0]);
+  return (
+    <motion.div className={`hero-combined-title hero-combined-title-${index + 1}`} variants={heroSceneItemVariants} style={{ x: reducedMotion ? 0 : x, y: reducedMotion ? 0 : y, opacity: reducedMotion ? 1 : opacity }}>
+      <motion.div className="hero-combined-title-entrance" variants={heroTitleGroupVariants}>
+        <Heading className="hero-combined-headline" variants={heroRevealVariants}>{title}</Heading>
+      </motion.div>
+    </motion.div>
   );
 }
 
