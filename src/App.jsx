@@ -58,6 +58,7 @@ const PHONE = "+91 97443 65509",
   MAP_URL = "https://share.google/prQvXiWHuBX0UrlAg",
   MAP_EMBED_URL = "https://maps.google.com/maps?q=Manjeri-Kuttippara%20%E2%80%93%20Cherukode-Wandoor%20Road%2C%20Cherukulam%2C%20Kuttipara%2C%20Kerala%20676122&output=embed",
   ADDRESS = "Manjeri-Kuttippara – Cherukode-Wandoor Road, Cherukulam, Kuttipara, Kerala 676122";
+const SHOW_CHATBOT = false;
 const categoryLabel = (category) => ({ tools: "Tools", construction: "Construction", events: "Events" })[category] || category;
 const HERO_COMBINED_IMAGE = "/hero-images/combined-image.png";
 const heroRevealVariants = {
@@ -317,7 +318,7 @@ function PublicLayout() {
         </Routes>
       </main>
       <Footer />
-      <Chatbot />
+      {SHOW_CHATBOT && <Chatbot />}
     </SmoothScroll>
   );
 }
