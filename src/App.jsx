@@ -409,8 +409,23 @@ function HomeHero({ reducedMotion }) {
           <motion.div className="hero-combined-actions" variants={heroRevealVariants}>
             <motion.a className="button button-hero-primary hero-explore-button" href="#services-section">
               <span className="hero-explore-label">Explore our services</span>
-              <span className="hero-explore-fill-copy" aria-hidden="true">Explore our services</span>
               <span className="hero-explore-fill" aria-hidden="true" />
+              <span className="hero-explore-fill-copy" aria-hidden="true">Explore our services</span>
+              <span className="hero-explore-icon" aria-hidden="true">
+                <ArrowRight className="hero-explore-arrow-current" size={18} />
+                <ArrowRight className="hero-explore-arrow-enter" size={18} />
+              </span>
+            </motion.a>
+            <motion.a
+              className="button hero-explore-button hero-contact-button"
+              href={`https://wa.me/${WA}?text=${encodeURIComponent("Hello RK7")}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Contact RK7 on WhatsApp"
+            >
+              <span className="hero-explore-label">Contact us</span>
+              <span className="hero-explore-fill" aria-hidden="true" />
+              <span className="hero-explore-fill-copy" aria-hidden="true">Contact us</span>
               <span className="hero-explore-icon" aria-hidden="true">
                 <ArrowRight className="hero-explore-arrow-current" size={18} />
                 <ArrowRight className="hero-explore-arrow-enter" size={18} />
