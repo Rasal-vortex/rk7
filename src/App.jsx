@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useScroll, useTransform } from "framer-motion";
 import {
   Link,
@@ -59,6 +59,46 @@ const PHONE = "+91 97443 65509",
   MAP_EMBED_URL = "https://maps.google.com/maps?q=Manjeri-Kuttippara%20%E2%80%93%20Cherukode-Wandoor%20Road%2C%20Cherukulam%2C%20Kuttipara%2C%20Kerala%20676122&output=embed",
   ADDRESS = "Manjeri-Kuttippara – Cherukode-Wandoor Road, Cherukulam, Kuttipara, Kerala 676122";
 const SHOW_CHATBOT = false;
+const LanguageContext = createContext({ language: "en", t: (text) => text, toggleLanguage: () => {} });
+const translations = {
+  "Bringing spaces, celebrations and projects to life.": "ഇടങ്ങളും ആഘോഷങ്ങളും പദ്ധതികളും ജീവിതത്തിലേക്ക് കൊണ്ടുവരുന്നു.",
+  "RK7 is a hands-on team serving our community across construction, event management and tool rentals. We bring clear communication, steady workmanship and a genuine commitment to doing things right.": "നിർമ്മാണം, ഇവന്റ് മാനേജ്മെന്റ്, ഉപകരണ വാടക എന്നീ മേഖലകളിൽ നമ്മുടെ സമൂഹത്തിന് സേവനം നൽകുന്ന പ്രവർത്തനപരിചയമുള്ള സംഘമാണ് RK7. വ്യക്തമായ ആശയവിനിമയം, വിശ്വസനീയമായ ജോലി, കാര്യങ്ങൾ ശരിയായി ചെയ്യാനുള്ള ആത്മാർത്ഥമായ പ്രതിബദ്ധത എന്നിവയാണ് ഞങ്ങളുടെ ശക്തി.",
+  "Whether you’re planning a build, gathering or project, we’re here to make it happen.": "നിർമ്മാണമോ ഒത്തുചേരലോ മറ്റൊരു പദ്ധതിയോ ആസൂത്രണം ചെയ്യുകയാണെങ്കിൽ, അത് യാഥാർത്ഥ്യമാക്കാൻ ഞങ്ങൾ ഒപ്പമുണ്ട്.",
+  "We take your plans personally. That means showing up, saying what we mean and paying attention to the little things that make all the difference.": "നിങ്ങളുടെ പദ്ധതികളെ ഞങ്ങൾ സ്വന്തം കാര്യമായി കാണുന്നു. സമയത്ത് എത്തുക, തുറന്ന് സംസാരിക്കുക, വലിയ മാറ്റമുണ്ടാക്കുന്ന ചെറിയ കാര്യങ്ങളിൽ ശ്രദ്ധിക്കുക—ഇവയെല്ലാം അതിന്റെ ഭാഗമാണ്.",
+  "Clear answers and a real person at the other end.": "വ്യക്തമായ മറുപടികളും നിങ്ങളോട് സംസാരിക്കാൻ ഒരാളും.",
+  "Thoughtful work from the first conversation to handover.": "ആദ്യ സംഭാഷണം മുതൽ കൈമാറ്റം വരെ ശ്രദ്ധയോടെ ചെയ്യുന്ന ജോലി.",
+  "Local knowledge, lasting relationships and work we stand behind.": "പ്രാദേശിക പരിചയം, നിലനിൽക്കുന്ന ബന്ധങ്ങൾ, ഞങ്ങൾ അഭിമാനത്തോടെ ഏറ്റെടുക്കുന്ന ജോലി.",
+  "Loading gallery photos…": "ഗാലറി ചിത്രങ്ങൾ ലോഡ് ചെയ്യുന്നു…",
+  "Gallery photos will appear here when they’re added.": "ചിത്രങ്ങൾ ചേർക്കുമ്പോൾ അവ ഇവിടെ കാണാം.",
+  "A local team with a simple idea: care about the outcome.": "ലളിതമായൊരു ആശയമുള്ള പ്രാദേശിക സംഘം: ഫലത്തെക്കുറിച്ച് ആത്മാർത്ഥമായി കരുതുക.",
+  "RK7 Group of Companies brings together construction, event management and tool rental under one roof. We started with a belief that reliable service is personal: it comes from people who listen, keep their word and take pride in what they do.": "RK7 Group of Companies-ൽ നിർമ്മാണം, ഇവന്റ് മാനേജ്മെന്റ്, ഉപകരണ വാടക എന്നീ സേവനങ്ങൾ ഒരുമിക്കുന്നു. വിശ്വസനീയമായ സേവനം വ്യക്തിപരമായ കരുതലിൽ നിന്നാണ് വരുന്നതെന്ന് ഞങ്ങൾ വിശ്വസിക്കുന്നു—ശ്രദ്ധിച്ചു കേൾക്കുന്ന, വാക്ക് പാലിക്കുന്ന, ചെയ്യുന്ന ജോലിയിൽ അഭിമാനിക്കുന്ന ആളുകളിൽ നിന്ന്.",
+  "Based in Manjeri, we work across Malappuram and beyond, helping families, businesses and community groups bring their plans to life.": "മഞ്ചേരി ആസ്ഥാനമായി മലപ്പുറത്തും അതിനപ്പുറവും കുടുംബങ്ങൾക്കും സ്ഥാപനങ്ങൾക്കും കൂട്ടായ്മകൾക്കും അവരുടെ പദ്ധതികൾ യാഥാർത്ഥ്യമാക്കാൻ ഞങ്ങൾ സഹായിക്കുന്നു.",
+  "To be the team you’re glad you called.": "വിളിച്ചതിൽ സന്തോഷം തോന്നുന്ന സംഘമാകുക.",
+  "We want every project and gathering to feel considered, every customer to feel heard, and every piece of work to reflect the care we put into it.": "ഓരോ പദ്ധതിയും ഒത്തുചേരലും കരുതലോടെ ഒരുക്കപ്പെടണം, ഓരോ ഉപഭോക്താവിനും പറയാനുള്ളത് കേൾക്കപ്പെടണം, ഓരോ ജോലിയിലും ഞങ്ങളുടെ ശ്രദ്ധ പ്രതിഫലിക്കണം എന്നാണ് ഞങ്ങളുടെ ആഗ്രഹം.",
+  "Clear expectations, honest updates and follow-through you can count on.": "വ്യക്തമായ ധാരണകൾ, സത്യസന്ധമായ വിവരങ്ങൾ, വിശ്വസിക്കാവുന്ന തുടർനടപടികൾ.",
+  "Skilled hands and practical experience, with pride in the finish.": "പ്രായോഗിക പരിചയവും പ്രാവീണ്യമുള്ള കൈകളും; മികച്ച പൂർത്തീകരണത്തിൽ അഭിമാനം.",
+  "Your needs shape the plan. We make space for questions at every stage.": "നിങ്ങളുടെ ആവശ്യങ്ങളാണ് പദ്ധതിക്ക് രൂപം നൽകുന്നത്. ഓരോ ഘട്ടത്തിലും ചോദ്യങ്ങൾ ചോദിക്കാൻ ഞങ്ങൾ അവസരം നൽകുന്നു.",
+  "No photos in this collection yet.": "ഈ ശേഖരത്തിൽ ഇപ്പോൾ ചിത്രങ്ങളില്ല.",
+  "A project, a celebration or just a question — we’d love to hear from you.": "ഒരു പദ്ധതിയോ ആഘോഷമോ ചെറിയൊരു ചോദ്യമോ—നിങ്ങളിൽ നിന്ന് കേൾക്കാൻ ഞങ്ങൾ ആഗ്രഹിക്കുന്നു.",
+  "Reliable equipment, straightforward enquiries and a local team ready to help you find the right fit.": "വിശ്വസനീയമായ ഉപകരണങ്ങളും ലളിതമായ അന്വേഷണവും; നിങ്ങൾക്ക് അനുയോജ്യമായത് കണ്ടെത്താൻ തയ്യാറുള്ള പ്രാദേശിക സംഘവും.",
+  "Loading tools…": "ഉപകരണങ്ങൾ ലോഡ് ചെയ്യുന്നു…",
+  "No tools are available right now.": "ഇപ്പോൾ ഉപകരണങ്ങൾ ലഭ്യമല്ല.",
+  "Need help choosing the right tool?": "ശരിയായ ഉപകരണം തിരഞ്ഞെടുക്കാൻ സഹായം വേണോ?",
+  "Loading photos…": "ചിത്രങ്ങൾ ലോഡ് ചെയ്യുന്നു…",
+  "No event photos are available yet.": "ഇവന്റ് ചിത്രങ്ങൾ ഇനിയും ലഭ്യമല്ല.",
+  "No construction photos are available yet.": "നിർമ്മാണ ചിത്രങ്ങൾ ഇനിയും ലഭ്യമല്ല.",
+  "Good work starts with good people.": "നല്ല ജോലി തുടങ്ങുന്നത് നല്ല ആളുകളോടെയാണ്.",
+  "Let’s build something that lasts.": "നിലനിൽക്കുന്ന എന്തെങ്കിലും നമുക്ക് ഒരുമിച്ച് നിർമ്മിക്കാം.",
+  "Tell us what you’re planning.": "നിങ്ങൾ എന്താണ് ആസൂത്രണം ചെയ്യുന്നതെന്ന് പറയൂ.",
+  "We’ll help you find a good way forward.": "മുന്നോട്ട് പോകാനുള്ള നല്ല വഴി കണ്ടെത്താൻ ഞങ്ങൾ സഹായിക്കും.",
+};
+const WHATSAPP_MESSAGES = {
+  general: "Hello RK7, I have a general enquiry.",
+  construction: "Hello RK7, I’m interested in your construction services.",
+  events: "Hello RK7, I’m interested in your event management services.",
+  tools: "Hello RK7, I’m interested in renting tools.",
+};
+const whatsappUrl = (service = "general") => `https://wa.me/${WA}?text=${encodeURIComponent(WHATSAPP_MESSAGES[service] || WHATSAPP_MESSAGES.general)}`;
 const categoryLabel = (category) => ({ tools: "Tools", construction: "Construction", events: "Events" })[category] || category;
 const HERO_COMBINED_IMAGE = "/hero-images/combined-image.png";
 const heroRevealVariants = {
@@ -107,6 +147,9 @@ function Button({ to, children, variant = "dark", className = "", ...props }) {
       {children}
     </button>
   );
+}
+function useLanguage() {
+  return useContext(LanguageContext);
 }
 function SectionTitle({ eyebrow, title, copy, light = false }) {
   return (
@@ -157,6 +200,7 @@ function Notice({ message, onClose, animated = false }) {
 }
 function Header() {
   const [open, setOpen] = useState(false);
+  const { language, setLanguage } = useLanguage();
   const { stop, start } = useLenisControl();
   const loc = useLocation();
   const reducedMotion = useReducedMotion();
@@ -226,6 +270,10 @@ function Header() {
       >
         {open ? <X size={24} /> : <Menu size={24} />}
       </button>
+      <div className="language-switch" role="group" aria-label="Select language">
+        <button type="button" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>EN</button>
+        <button type="button" aria-pressed={language === "ml"} onClick={() => setLanguage("ml")}>മലയാളം</button>
+      </div>
       {open && <button className="mobile-nav-backdrop" type="button" aria-label="Close navigation" onClick={closeMenu} />}
       <nav id="rk7-mobile-primary-nav" className={`site-header-primary-nav${open ? " nav-open" : ""}`}>
         {links.map(([label, to]) => (
@@ -238,6 +286,7 @@ function Header() {
   );
 }
 function Footer() {
+  const { t } = useLanguage();
   return (
     <footer className="footer">
       <Stagger as="div" className="footer-top">
@@ -246,9 +295,9 @@ function Footer() {
             <img className="brand-logo" src="/RK7-1-Photoroom.png" alt="RK7" />
           </Link>
           <p>
-            Good work starts with good people.
+            {t("Good work starts with good people.")}
             <br />
-            Let’s build something that lasts.
+            {t("Let’s build something that lasts.")}
           </p>
         </StaggerItem>
         <StaggerItem as="div">
@@ -267,17 +316,17 @@ function Footer() {
         <StaggerItem as="div">
           <span className="footer-label">A note from our team</span>
           <p>
-            Tell us what you’re planning.
+            {t("Tell us what you’re planning.")}
             <br />
-            We’ll help you find a good way forward.
+            {t("We’ll help you find a good way forward.")}
           </p>
-          <Button to={`https://wa.me/${WA}`} target="_blank" rel="noreferrer" variant="line">
+          <Button to={whatsappUrl()} target="_blank" rel="noreferrer" variant="line">
             Start a conversation <ArrowRight size={15} />
           </Button>
         </StaggerItem>
       </Stagger>
       <div className="footer-bottom">
-        <span>© 2026 RK7.</span>
+        <span>© 2026 RK7 Group of Companies.</span>
         <Link to="/admin/login" className="footer-admin-login">
           <LockKeyhole size={13} aria-hidden="true" />
           Admin login
@@ -298,31 +347,53 @@ function Footer() {
   );
 }
 function PublicLayout() {
+  const [language, setLanguage] = useState(() => {
+    try {
+      return localStorage.getItem("rk7-language") === "ml" ? "ml" : "en";
+    } catch {
+      return "en";
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("rk7-language", language);
+    } catch {
+      // Keep the current selection for this visit when storage is unavailable.
+    }
+  }, [language]);
+  const languageValue = {
+    language,
+    setLanguage,
+    t: (text) => language === "ml" ? (translations[text] || text) : text,
+  };
   return (
-    <SmoothScroll>
-      <Header />
-      <main>
-        <Routes>
-          <Route path="/" element={<Home />} />
-          <Route path="/about" element={<About />} />
-          <Route
-            path="/construction"
-            element={<ServicePage id="construction" />}
-          />
-          <Route path="/events" element={<ServicePage id="events" />} />
-          <Route path="/tools" element={<ToolsPage />} />
-          <Route path="/gallery" element={<GalleryPage />} />
-          {/* Temporarily hidden; keep the review page and route implementation for later. */}
-          {/* <Route path="/review" element={<ReviewForm />} /> */}
-          <Route path="*" element={<Navigate to="/" />} />
-        </Routes>
-      </main>
-      <Footer />
-      {SHOW_CHATBOT && <Chatbot />}
-    </SmoothScroll>
+    <LanguageContext.Provider value={languageValue}>
+      <SmoothScroll>
+        <Header />
+        <main>
+          <Routes>
+            <Route path="/" element={<Home />} />
+            <Route path="/about" element={<About />} />
+            <Route
+              path="/construction"
+              element={<ServicePage id="construction" />}
+            />
+            <Route path="/events" element={<ServicePage id="events" />} />
+            <Route path="/tools" element={<ToolsPage />} />
+            <Route path="/gallery" element={<GalleryPage />} />
+            {/* Temporarily hidden; keep the review page and route implementation for later. */}
+            {/* <Route path="/review" element={<ReviewForm />} /> */}
+            <Route path="*" element={<Navigate to="/" />} />
+          </Routes>
+        </main>
+        <Footer />
+        {SHOW_CHATBOT && <Chatbot />}
+      </SmoothScroll>
+    </LanguageContext.Provider>
   );
 }
 function HomeHero({ reducedMotion }) {
+  const { t } = useLanguage();
   const heroRef = useRef(null);
   const scrollProgress = useMotionValue(0);
   const imageY = useTransform(scrollProgress, [0, 1], ["-2%", "2%"]);
@@ -333,9 +404,9 @@ function HomeHero({ reducedMotion }) {
   const detailsOpacity = useTransform(scrollProgress, [0, 0.86], [1, 0]);
   const detailsY = useTransform(scrollProgress, [0, 0.86], [0, -16]);
   const titles = [
-    "We build.",
-    "We create.",
-    "We equip.",
+    "We Build",
+    "We Create",
+    "We Equip",
   ];
 
   useEffect(() => {
@@ -404,7 +475,7 @@ function HomeHero({ reducedMotion }) {
       <motion.div className="hero-combined-details" style={{ opacity: reducedMotion ? 1 : detailsOpacity, y: reducedMotion ? 0 : detailsY }}>
         <motion.div className="hero-combined-details-inner" variants={heroDetailsVariants} initial={reducedMotion ? false : "hidden"} animate="visible">
           <motion.p variants={heroRevealVariants}>
-            Bringing spaces, celebrations and projects to life.
+            {t("Bringing spaces, celebrations and projects to life.")}
           </motion.p>
           <motion.div className="hero-combined-actions" variants={heroRevealVariants}>
             <motion.a className="button button-hero-primary hero-explore-button" href="#services-section">
@@ -418,7 +489,7 @@ function HomeHero({ reducedMotion }) {
             </motion.a>
             <motion.a
               className="button hero-explore-button hero-contact-button"
-              href={`https://wa.me/${WA}?text=${encodeURIComponent("Hello RK7")}`}
+              href={whatsappUrl()}
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Contact RK7 on WhatsApp"
@@ -492,6 +563,7 @@ function IntroPhoto({ reducedMotion }) {
 }
 
 function Home() {
+  const { t } = useLanguage();
   const reducedMotion = useReducedMotion();
   const [services] = useStore("services");
   const { entries: contentEntries, loading: workLoading, error: workError, reload: reloadWork } = useContentEntries();
@@ -517,9 +589,7 @@ function Home() {
             We believe good work should feel <em>personal.</em>
           </SplitWords>
           <Reveal as="p" delay={0.28}>
-            RK7 is a hands-on team serving our community across construction,
-            event management and tool rentals. We bring clear communication,
-            steady workmanship and a genuine commitment to doing things right.
+            {t("RK7 is a hands-on team serving our community across construction, event management and tool rentals. We bring clear communication, steady workmanship and a genuine commitment to doing things right.")}
           </Reveal>
           <Reveal as={MotionLink} className="text-link intro-about-link" to="/about" delay={0.4}>
             Get to know us <ArrowRight size={17} />
@@ -557,7 +627,7 @@ function Home() {
                 <em>Three ways to help.</em>
               </>
             }
-            copy="Whether you’re planning a build, gathering or project, we’re here to make it happen."
+            copy={t("Whether you’re planning a build, gathering or project, we’re here to make it happen.")}
           />
           <span className="index-note">
             LOCAL KNOW-HOW
@@ -583,23 +653,21 @@ function Home() {
             Good things happen when people <em>care.</em>
           </SplitWords>
           <p>
-            We take your plans personally. That means showing up, saying what we
-            mean and paying attention to the little things that make all the
-            difference.
+            {t("We take your plans personally. That means showing up, saying what we mean and paying attention to the little things that make all the difference.")}
           </p>
           <Stagger as="div" className="value-list">
             <StaggerItem as="div">
               <span>01</span>
               <div>
                 <h4>People you can reach</h4>
-                <p>Clear answers and a real person at the other end.</p>
+                <p>{t("Clear answers and a real person at the other end.")}</p>
               </div>
             </StaggerItem>
             <StaggerItem as="div">
               <span>02</span>
               <div>
                 <h4>Care in every detail</h4>
-                <p>Thoughtful work from the first conversation to handover.</p>
+                <p>{t("Thoughtful work from the first conversation to handover.")}</p>
               </div>
             </StaggerItem>
             <StaggerItem as="div">
@@ -607,8 +675,7 @@ function Home() {
               <div>
                 <h4>Rooted in our community</h4>
                 <p>
-                  Local knowledge, lasting relationships and work we stand
-                  behind.
+                  {t("Local knowledge, lasting relationships and work we stand behind.")}
                 </p>
               </div>
             </StaggerItem>
@@ -634,9 +701,9 @@ function Home() {
             View gallery <ArrowRight size={17} />
           </Link>
         </div>
-        {workLoading && <p className="content-state">Loading gallery photos…</p>}
+        {workLoading && <p className="content-state">{t("Loading gallery photos…")}</p>}
         {workError && <p className="content-state" role="alert">{workError} <button className="text-link" onClick={reloadWork}>Try again</button></p>}
-        {!workLoading && !workError && !featured.length && <p className="content-state">Gallery photos will appear here when they’re added.</p>}
+        {!workLoading && !workError && !featured.length && <p className="content-state">{t("Gallery photos will appear here when they’re added.")}</p>}
         {!workLoading && !workError && featured.length > 0 && <Stagger as="div" className="work-grid">
           {featured.map((item, i) => (
             <StaggerItem
@@ -664,7 +731,7 @@ function Home() {
     </>
   );
 }
-function ContactBand() {
+function ContactBand({ whatsappService = "general" }) {
   return (
     <GlyphPortal
       className="rk7-contact-portal"
@@ -693,11 +760,12 @@ function ContactBand() {
         </div>
       }
     >
-      <ContactPage portal />
+      <ContactPage portal whatsappService={whatsappService} />
     </GlyphPortal>
   );
 }
 function About() {
+  const { t } = useLanguage();
   return (
     <>
       <PageHero
@@ -718,14 +786,10 @@ function About() {
             A local team with a simple idea: <em>care about the outcome.</em>
           </SplitWords>
           <p>
-            RK7 brings together construction, event management and tool rental
-            under one roof. We started with a belief that reliable service is
-            personal: it comes from people who listen, keep their word and take
-            pride in what they do.
+            {t("RK7 Group of Companies brings together construction, event management and tool rental under one roof. We started with a belief that reliable service is personal: it comes from people who listen, keep their word and take pride in what they do.")}
           </p>
           <p>
-            Based in Manjeri, we work across Malappuram and beyond, helping
-            families, businesses and community groups bring their plans to life.
+            {t("Based in Manjeri, we work across Malappuram and beyond, helping families, businesses and community groups bring their plans to life.")}
           </p>
         </Reveal>
       </section>
@@ -740,11 +804,9 @@ function About() {
           <span className="eyebrow">OUR VISION</span>
           <SplitWords as="h2">To be the team you’re glad you called.</SplitWords>
           <p>
-            We want every project and gathering to feel considered, every
-            customer to feel heard, and every piece of work to reflect the care
-            we put into it.
+            {t("We want every project and gathering to feel considered, every customer to feel heard, and every piece of work to reflect the care we put into it.")}
           </p>
-          <Button to={`https://wa.me/${WA}`} target="_blank" rel="noreferrer" variant="light">
+          <Button to={whatsappUrl()} target="_blank" rel="noreferrer" variant="light">
             Meet our team <ArrowRight size={16} />
           </Button>
         </Reveal>
@@ -759,23 +821,21 @@ function About() {
             <ShieldCheck />
             <h3>We keep our word</h3>
             <p>
-              Clear expectations, honest updates and follow-through you can
-              count on.
+              {t("Clear expectations, honest updates and follow-through you can count on.")}
             </p>
           </StaggerItem>
           <StaggerItem as="div">
             <Wrench />
             <h3>We know our craft</h3>
             <p>
-              Skilled hands and practical experience, with pride in the finish.
+              {t("Skilled hands and practical experience, with pride in the finish.")}
             </p>
           </StaggerItem>
           <StaggerItem as="div">
             <MessageCircle />
             <h3>We listen first</h3>
             <p>
-              Your needs shape the plan. We make space for questions at every
-              stage.
+              {t("Your needs shape the plan. We make space for questions at every stage.")}
             </p>
           </StaggerItem>
         </Stagger>
@@ -886,6 +946,7 @@ function Modal({ title, onClose, children, animated = false, className = "" }) {
   );
 }
 function GalleryPage() {
+  const { t } = useLanguage();
   const { entries: allEntries, loading, error, reload } = useContentEntries();
   const [category, setCategory] = useState("all");
   const [selected, setSelected] = useState(null);
@@ -915,9 +976,9 @@ function GalleryPage() {
             </button>
           ))}
         </div>
-        {loading && <p className="content-state" role="status">Loading gallery photos…</p>}
+        {loading && <p className="content-state" role="status">{t("Loading gallery photos…")}</p>}
         {error && <p className="content-state" role="alert">{error} <button className="text-link" onClick={reload}>Try again</button></p>}
-        {!loading && !error && !shown.length && <p className="content-state">No photos in this collection yet.</p>}
+        {!loading && !error && !shown.length && <p className="content-state">{t("No photos in this collection yet.")}</p>}
         {!loading && !error && shown.length > 0 && <div className="gallery-grid">
           {shown.map((entry) => <button
             type="button"
@@ -975,7 +1036,8 @@ function GalleryLightbox({ item, onClose }) {
     </div>
   </Modal>}</AnimatePresence>;
 }
-function ContactPage({ portal = false }) {
+function ContactPage({ portal = false, whatsappService = "general" }) {
+  const { t } = useLanguage();
   return (
     <>
       {!portal && <PageHero
@@ -988,7 +1050,7 @@ function ContactPage({ portal = false }) {
           </>
         }
         image={photo("photo-1486406146926-c627a92ad1ab")}
-        copy="A project, a celebration or just a question — we’d love to hear from you."
+        copy={t("A project, a celebration or just a question — we’d love to hear from you.")}
       />}
       <section className={`contact-page section${portal ? " contact-portal-content" : ""}`}>
         <Reveal as="div" className="contact-details contact-details-centered">
@@ -1006,7 +1068,7 @@ function ContactPage({ portal = false }) {
             </span>
             <ArrowUpRight />
           </a>
-          <a href={`https://wa.me/${WA}`} target="_blank" rel="noreferrer">
+          <a href={whatsappUrl(whatsappService)} target="_blank" rel="noreferrer">
             <MessageCircle />
             <span>
               <small>WhatsApp</small>Start a conversation
@@ -1826,15 +1888,16 @@ function ReviewsAdmin() {
   );
 }
 function ToolsPage() {
+  const { t } = useLanguage();
   const { entries, loading, error, reload } = useContentEntries("tools");
   const [selected, setSelected] = useState(null);
   return (
     <>
-      <PageHero eyebrow="Tools for the work ahead" title={<>Get the gear.<br/><em>Get on with it.</em></>} image={photo("photo-1504307651254-35680f356dfd")} copy="Reliable equipment, straightforward enquiries and a local team ready to help you find the right fit." />
+      <PageHero eyebrow="Tools for the work ahead" title={<>Get the gear.<br/><em>Get on with it.</em></>} image={photo("photo-1504307651254-35680f356dfd")} copy={t("Reliable equipment, straightforward enquiries and a local team ready to help you find the right fit.")} />
       <section className="tool-listing section">
-        {loading && <p className="content-state">Loading tools…</p>}
+        {loading && <p className="content-state">{t("Loading tools…")}</p>}
         {error && <p className="content-state" role="alert">{error} <button className="text-link" onClick={reload}>Try again</button></p>}
-        {!loading && !error && !entries.length && <p className="content-state">No tools are available right now.</p>}
+        {!loading && !error && !entries.length && <p className="content-state">{t("No tools are available right now.")}</p>}
         {!loading && !error && entries.length > 0 && <Stagger as="div" className="tool-grid">
           {entries.map((entry) => <StaggerItem as="article" className="tool-card" key={entry.id}>
             <button className="tool-image" onClick={() => setSelected(entry)} aria-label={`View ${entry.images.length} ${entry.images.length === 1 ? "tool photo" : "tool photos"}`}>
@@ -1844,6 +1907,12 @@ function ToolsPage() {
             {entry.description && <div className="tool-card-body"><p>{entry.description}</p></div>}
           </StaggerItem>)}
         </Stagger>}
+        <div className="tool-enquiry-cta">
+          <p>{t("Need help choosing the right tool?")}</p>
+          <Button to={whatsappUrl("tools")} target="_blank" rel="noopener noreferrer" variant="dark" className="small-button">
+            Enquire about tools <ArrowRight size={15} />
+          </Button>
+        </div>
       </section>
       <GalleryLightbox item={selected} onClose={() => setSelected(null)} />
       <ContactBand />
@@ -1852,23 +1921,24 @@ function ToolsPage() {
 }
 
 function ServicePage({ id }) {
+  const { t } = useLanguage();
   const [services] = useStore("services");
   const { entries, loading, error, reload } = useContentEntries(id);
   const [selectedId, setSelectedId] = useState(null);
   const s = services.find(x => x.id === id);
   const event = id === "events", kind = event ? "Events" : "Construction";
   const heading = event ? "Our events" : "Our construction work";
-  const contactHeading = event ? "Planning your next celebration?" : "Planning your next build?";
-  if (!s?.published) return <div className="empty-public">This service is currently unavailable. <a href={`https://wa.me/${WA}`} target="_blank" rel="noreferrer">Contact our team</a></div>;
+  const serviceType = event ? "events" : "construction";
+  if (!s?.published) return <div className="empty-public">This service is currently unavailable. <a href={whatsappUrl(serviceType)} target="_blank" rel="noreferrer">Contact our team</a></div>;
   const selected = entries.find((entry) => entry.id === selectedId) || null;
 
   return <>
     <PageHero eyebrow={s.eyebrow} title={event ? <>Good days deserve<br/><em>good planning.</em></> : <>A solid start.<br/><em>A lasting finish.</em></>} image={s.image} copy={s.description}/>
     <section className="service-portfolio section" aria-labelledby="service-portfolio-heading">
       <h2 id="service-portfolio-heading" className="service-portfolio-heading">{heading}</h2>
-      {loading && <p className="service-gallery-empty">Loading photos…</p>}
+      {loading && <p className="service-gallery-empty">{t("Loading photos…")}</p>}
       {error && <p className="service-gallery-empty" role="alert">{error} <button className="text-link" onClick={reload}>Try again</button></p>}
-      {!loading && !error && !entries.length && <p className="service-gallery-empty">No {event ? "event" : "construction"} photos are available yet.</p>}
+      {!loading && !error && !entries.length && <p className="service-gallery-empty">{t(event ? "No event photos are available yet." : "No construction photos are available yet.")}</p>}
       {!loading && !error && entries.length > 0 && <Stagger as="div" className="service-photo-grid">
         {entries.map((entry) => <StaggerItem as="button" type="button" className="service-photo-card" key={entry.id} onClick={() => setSelectedId(entry.id)} aria-label={`View ${entry.images.length} ${kind.toLowerCase()} photos${entry.description ? `: ${entry.description}` : ""}`}>
           <span className={`service-photo-frame${entry.images[0]?.url ? "" : " is-unavailable"}`}>
@@ -1879,11 +1949,8 @@ function ServicePage({ id }) {
         </StaggerItem>)}
       </Stagger>}
     </section>
-    <section className="service-portfolio-cta">
-      <h2>{contactHeading}</h2>
-      <Button to={`https://wa.me/${WA}`} target="_blank" rel="noreferrer" variant="dark">Talk to our team <ArrowRight size={16}/></Button>
-    </section>
     <GalleryLightbox item={selected} onClose={() => setSelectedId(null)} />
+    <ContactBand whatsappService={serviceType} />
   </>;
 }
 
