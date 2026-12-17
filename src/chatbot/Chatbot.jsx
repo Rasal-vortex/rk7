@@ -54,7 +54,7 @@ export default function Chatbot() {
       <div className="rk7-chat-messages" aria-live="polite" aria-relevant="additions text">
         <div className="rk7-chat-welcome">
           <span className="eyebrow">WELCOME TO RK7</span>
-          <p>Hi, I’m the RK7 Assistant. Ask me about construction, event management, tool rentals, or getting in touch with our team.</p>
+          <p>Hi, I’m the RK7 Assistant. How can I help you today?</p>
         </div>
         {snapshot.messages.map((item) => <article className={`rk7-chat-message is-${item.role}`} key={item.id}>
           {item.role === "model" && <span className="rk7-chat-avatar"><Bot size={14} /></span>}

@@ -58,7 +58,7 @@ const PHONE = "+91 97443 65509",
   MAP_URL = "https://share.google/prQvXiWHuBX0UrlAg",
   MAP_EMBED_URL = "https://maps.google.com/maps?q=Manjeri-Kuttippara%20%E2%80%93%20Cherukode-Wandoor%20Road%2C%20Cherukulam%2C%20Kuttipara%2C%20Kerala%20676122&output=embed",
   ADDRESS = "Manjeri-Kuttippara – Cherukode-Wandoor Road, Cherukulam, Kuttipara, Kerala 676122";
-const SHOW_CHATBOT = false;
+const SHOW_CHATBOT = true;
 const LanguageContext = createContext({ language: "en", t: (text) => text, toggleLanguage: () => {} });
 const translations = {
   "Bringing spaces, celebrations and projects to life.": "ഇടങ്ങളും ആഘോഷങ്ങളും പദ്ധതികളും ജീവിതത്തിലേക്ക് കൊണ്ടുവരുന്നു.",

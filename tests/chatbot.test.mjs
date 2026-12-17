@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { audioCodec, ChatbotEngine } from "../src/chatbot/engine.js";
 
-const sharedSource = () => readFile(new URL("../api/chatbot/shared.ts", import.meta.url), "utf8");
+const sharedSource = () => readFile(new URL("../api/chatbot/_shared.ts", import.meta.url), "utf8");
 
 test("approved knowledge contains public service and contact facts only", async () => {
   const source = await sharedSource();
@@ -43,15 +43,26 @@ test("text and Live prompts share concise, relevant, grounded response rules", a
   assert.doesNotMatch(source, /If information is absent, say so/);
 });
 
+test("text and Live greet naturally without listing services", async () => {
+  const source = await sharedSource();
+  assert.match(source, /When the user only greets you, greet them back naturally in their language and ask one friendly open question/);
+  assert.match(source, /Do not list services, introduce yourself again, or assume a title/);
+  assert.match(source, /If a greeting includes a question, briefly greet back and answer the question directly/);
+  assert.match(source, /Hey, good morning.*Good morning! How can I help you today/);
+  assert.match(source, /Follow the greeting rules above/);
+  const ui = await readFile(new URL("../src/chatbot/Chatbot.jsx", import.meta.url), "utf8");
+  assert.match(ui, /Hi, I’m the RK7 Assistant\. How can I help you today\?/);
+});
+
 test("text generation keeps the approved fallback order, limits and safe error contract", async () => {
   const source = await sharedSource();
-  assert.match(source, /gemini-3\.1-flash-lite,gemini-3\.5-flash/);
+  assert.match(source, /textModels\s*=\s*\[\s*"gemini-3\.1-flash-lite"\s*,\s*"gemini-3\.5-flash"\s*\]/);
   assert.match(source, /new Set\(\[404, 408, 429, 500, 502, 503, 504\]\)/);
   assert.match(source, /maxOutputTokens: 768/);
   const endpoint = await readFile(new URL("../api/chatbot/text.ts", import.meta.url), "utf8");
   assert.match(endpoint, /takeRateLimit/);
   assert.match(endpoint, /setTimeout\(\(\) => controller\.abort/);
-  assert.match(endpoint, /historyItems\.slice\(-20\)/);
+  assert.match(endpoint, /historyItems\s*=\s*Array\.isArray\(payload\.history\)\s*\?\s*payload\.history\.slice\(-20\)/);
 });
 
 test("Vercel endpoints use server configuration and same-origin client routes", async () => {

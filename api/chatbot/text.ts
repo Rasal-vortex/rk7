@@ -1,4 +1,4 @@
-import { clientKey, generateText, getAllowedOrigin, takeRateLimit, acquireTextRequest, releaseTextRequest } from "./shared.ts";
+import { clientKey, generateText, getAllowedOrigin, takeRateLimit, acquireTextRequest, releaseTextRequest } from "./_shared.ts";
 
 function reply(res: any, status: number, body: unknown) {
   res.statusCode = status;

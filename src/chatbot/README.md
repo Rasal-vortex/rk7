@@ -1,6 +1,6 @@
 # RK7 Assistant deployment
 
-The browser sends typed questions to `/api/chatbot/text` and opens `/api/chatbot/live` only after the visitor activates the microphone. Both endpoints run as Vercel Functions. Text uses Gemini `generateContent`; voice uses Gemini Live native bidirectional audio through a protected WebSocket relay, with mono PCM16 at 16 kHz in and PCM at 24 kHz out. The approved RK7 facts live in `api/chatbot/shared.ts`; no visitor enquiries, administrator data, or internal documents are included.
+The browser sends typed questions to `/api/chatbot/text` and opens `/api/chatbot/live` only after the visitor activates the microphone. Both endpoints run as Vercel Functions. Text uses Gemini `generateContent`; voice uses Gemini Live native bidirectional audio through a protected WebSocket relay, with mono PCM16 at 16 kHz in and PCM at 24 kHz out. The approved RK7 facts live in `api/chatbot/_shared.ts`; no visitor enquiries, administrator data, or internal documents are included.
 
 ## Vercel environment variables
 
@@ -9,7 +9,7 @@ In the Vercel project, open **Settings → Environment Variables** and add these
 - `GEMINI_API_KEY`: Secret; a Gemini key with Live and `generateContent` access and the intended billing/quota configured. This is server-only. Never prefix it with `VITE_`.
 - `CHATBOT_ALLOWED_ORIGINS`: comma-separated exact origins, with no trailing slash. For example: `https://rk7.in,https://www.rk7.in`. Add each Vercel preview hostname only if previews should use the assistant.
 
-The text model fallback order (`gemini-3.1-flash-lite`, then `gemini-3.5-flash`), Live model (`gemini-3.8-live`), and voice (`Achird`) are configured directly in `api/chatbot/shared.ts`.
+The text model fallback order (`gemini-3.1-flash-lite`, then `gemini-3.5-flash`), Live model (`gemini-3.8-live`), and voice (`Achird`) are configured directly in `api/chatbot/_shared.ts`.
 
 ## Local testing
 

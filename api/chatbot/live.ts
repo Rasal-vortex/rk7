@@ -1,6 +1,6 @@
 import { createServer } from "node:http";
 import { WebSocket, WebSocketServer } from "ws";
-import { acquireSession, buildVoicePrompt, clientKey, getAllowedOrigin, liveModel, liveVoice, releaseSession, GEMINI_API_KEY, takeRateLimit } from "./shared.ts";
+import { acquireSession, buildVoicePrompt, clientKey, getAllowedOrigin, liveModel, liveVoice, releaseSession, GEMINI_API_KEY, takeRateLimit } from "./_shared.ts";
 
 const MAX_SESSION_MS = 4 * 60_000;
 const MAX_CLIENT_FRAME = 256_000;
@@ -23,10 +23,13 @@ server.on("upgrade", (request: any, socket, head) => {
   const origin = getAllowedOrigin(request);
   const ip = clientKey(request);
   if (!origin || !GEMINI_API_KEY) {
-    socket.write(`HTTP/1.1 ${!origin ? "403 Forbidden" : "503 Service Unavailable"}\r\nConnection: close\r\n\r\n`);
+    const status = !origin ? "403 Forbidden" : "503 Service Unavailable";
+    console.warn("[RK7 voice] WebSocket upgrade rejected", { status, reason: !origin ? "origin_not_allowed" : "gemini_key_missing" });
+    socket.write(`HTTP/1.1 ${status}\r\nConnection: close\r\n\r\n`);
     socket.destroy(); return;
   }
   if (!takeRateLimit(`voice:${ip}`, 4, 60 * 60_000) || !acquireSession(ip)) {
+    console.warn("[RK7 voice] WebSocket upgrade rejected", { status: "429 Too Many Requests", reason: "rate_or_session_limit" });
     socket.write("HTTP/1.1 429 Too Many Requests\r\nConnection: close\r\n\r\n");
     socket.destroy(); return;
   }
@@ -36,6 +39,7 @@ server.on("upgrade", (request: any, socket, head) => {
 });
 
 gateway.on("connection", (client: WebSocket, _request: any, ip: string) => {
+  console.info("[RK7 voice] browser relay connected");
   let upstream: WebSocket | null = null;
   let started = false;
   let setupReady = false;
@@ -48,6 +52,7 @@ gateway.on("connection", (client: WebSocket, _request: any, ip: string) => {
     if (closed) return;
     closed = true;
     clearTimeout(setupTimer); clearTimeout(sessionTimer);
+    console.info("[RK7 voice] session closing", { code, reason });
     if (upstream && upstream.readyState < WebSocket.CLOSING) upstream.close(code, reason);
     if (client.readyState < WebSocket.CLOSING) client.close(code, reason);
     releaseSession(ip);
@@ -73,6 +78,7 @@ gateway.on("connection", (client: WebSocket, _request: any, ip: string) => {
       try {
         upstream = new WebSocket(endpoint.toString());
         upstream.on("open", () => {
+          console.info("[RK7 voice] Gemini Live connected", { model: liveModel });
           setupTimer = setTimeout(() => {
             if (!setupReady) { safeSend(client, { error: { code: "VOICE_SETUP_TIMEOUT", message: "Voice setup took too long. Please try again." } }); closeBoth(1011, "Setup timeout"); }
           }, 15_000);
@@ -85,7 +91,9 @@ gateway.on("connection", (client: WebSocket, _request: any, ip: string) => {
         });
         upstream.on("message", (providerFrame, binary) => {
           if (closed) return;
-          if (binary) { closeBoth(1011, "Unexpected provider frame"); return; }
+          // Gemini Live can send JSON protocol messages in binary WebSocket
+          // frames. Decode the bytes as UTF-8 and validate the JSON payload;
+          // the frame type alone does not mean the message is audio/binary data.
           const rawProvider = providerFrame.toString("utf8");
           providerChars += rawProvider.length;
           if (rawProvider.length > MAX_PROVIDER_FRAME || providerChars > MAX_SESSION_PROVIDER_CHARS) {
@@ -93,13 +101,26 @@ gateway.on("connection", (client: WebSocket, _request: any, ip: string) => {
           }
           try {
             const data = JSON.parse(rawProvider);
-            if (data.setupComplete) { setupReady = true; clearTimeout(setupTimer); }
+            if (data.setupComplete) {
+              setupReady = true;
+              clearTimeout(setupTimer);
+              console.info("[RK7 voice] Gemini Live setup complete", { binaryFrame: binary });
+            }
             if (data.error) { safeSend(client, { error: { code: "PROVIDER_UNAVAILABLE", message: "Voice is temporarily unavailable." } }); closeBoth(1011, "Provider unavailable"); return; }
             safeSend(client, data);
-          } catch { safeSend(client, { error: { code: "PROVIDER_UNAVAILABLE", message: "Voice returned an invalid response." } }); closeBoth(1011, "Invalid provider response"); }
+          } catch {
+            console.error("[RK7 voice] invalid Gemini Live JSON frame", { binaryFrame: binary, bytes: rawProvider.length });
+            safeSend(client, { error: { code: "PROVIDER_UNAVAILABLE", message: "Voice returned an invalid response." } }); closeBoth(1011, "Invalid provider response");
+          }
         });
-        upstream.on("error", () => { safeSend(client, { error: { code: "PROVIDER_UNAVAILABLE", message: "Voice connection failed." } }); closeBoth(1011, "Provider connection failed"); });
-        upstream.on("close", () => { if (!closed) closeBoth(1011, "Voice connection closed"); });
+        upstream.on("error", (error: any) => {
+          console.error("[RK7 voice] Gemini Live transport error", { code: error?.code || error?.name || "unknown" });
+          safeSend(client, { error: { code: "PROVIDER_UNAVAILABLE", message: "Voice connection failed." } }); closeBoth(1011, "Provider connection failed");
+        });
+        upstream.on("close", (code, reason) => {
+          console.warn("[RK7 voice] Gemini Live closed", { code, reason: reason.toString() });
+          if (!closed) closeBoth(1011, "Voice connection closed");
+        });
       } catch { safeSend(client, { error: { code: "VOICE_CONNECT_FAILED", message: "Could not connect to voice." } }); closeBoth(1011, "Voice connection failed"); }
       return;
     }
@@ -114,8 +135,14 @@ gateway.on("connection", (client: WebSocket, _request: any, ip: string) => {
     if (upstream.bufferedAmount > 1_000_000) { safeSend(client, { error: { code: "BACKPRESSURE", message: "Voice connection is too busy. Please restart." } }); closeBoth(1013, "Provider is busy"); return; }
     upstream.send(raw);
   });
-  client.on("error", () => closeBoth(1011, "Client connection failed"));
-  client.on("close", () => closeBoth(1000, "Client closed"));
+  client.on("error", (error: any) => {
+    console.warn("[RK7 voice] browser relay error", { code: error?.code || error?.name || "unknown" });
+    closeBoth(1011, "Client connection failed");
+  });
+  client.on("close", (code, reason) => {
+    console.info("[RK7 voice] browser relay closed", { code, reason: reason.toString() });
+    closeBoth(1000, "Client closed");
+  });
 });
 return gateway;
 }
