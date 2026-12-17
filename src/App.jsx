@@ -62,7 +62,7 @@ const SHOW_CHATBOT = true;
 const LanguageContext = createContext({ language: "en", t: (text) => text, toggleLanguage: () => {} });
 const translations = {
   "Bringing spaces, celebrations and projects to life.": "ഇടങ്ങളും ആഘോഷങ്ങളും പദ്ധതികളും ജീവിതത്തിലേക്ക് കൊണ്ടുവരുന്നു.",
-  "RK7 is a hands-on team serving our community across construction, event management and tool rentals. We bring clear communication, steady workmanship and a genuine commitment to doing things right.": "നിർമ്മാണം, ഇവന്റ് മാനേജ്മെന്റ്, ഉപകരണ വാടക എന്നീ മേഖലകളിൽ നമ്മുടെ സമൂഹത്തിന് സേവനം നൽകുന്ന പ്രവർത്തനപരിചയമുള്ള സംഘമാണ് RK7. വ്യക്തമായ ആശയവിനിമയം, വിശ്വസനീയമായ ജോലി, കാര്യങ്ങൾ ശരിയായി ചെയ്യാനുള്ള ആത്മാർത്ഥമായ പ്രതിബദ്ധത എന്നിവയാണ് ഞങ്ങളുടെ ശക്തി.",
+  "RK7 Group of Companies brings together construction, event management and tool rentals. We bring clear communication, steady workmanship and a genuine commitment to doing things right.": "നിർമ്മാണം, ഇവന്റ് മാനേജ്മെന്റ്, ഉപകരണ വാടക എന്നീ സേവനങ്ങൾ ഒരുമിപ്പിക്കുന്ന സ്ഥാപനമാണ് RK7 Group of Companies. വ്യക്തമായ ആശയവിനിമയം, വിശ്വസനീയമായ ജോലി, കാര്യങ്ങൾ ശരിയായി ചെയ്യാനുള്ള ആത്മാർത്ഥമായ പ്രതിബദ്ധത എന്നിവയാണ് ഞങ്ങളുടെ ശക്തി.",
   "Whether you’re planning a build, gathering or project, we’re here to make it happen.": "നിർമ്മാണമോ ഒത്തുചേരലോ മറ്റൊരു പദ്ധതിയോ ആസൂത്രണം ചെയ്യുകയാണെങ്കിൽ, അത് യാഥാർത്ഥ്യമാക്കാൻ ഞങ്ങൾ ഒപ്പമുണ്ട്.",
   "We take your plans personally. That means showing up, saying what we mean and paying attention to the little things that make all the difference.": "നിങ്ങളുടെ പദ്ധതികളെ ഞങ്ങൾ സ്വന്തം കാര്യമായി കാണുന്നു. സമയത്ത് എത്തുക, തുറന്ന് സംസാരിക്കുക, വലിയ മാറ്റമുണ്ടാക്കുന്ന ചെറിയ കാര്യങ്ങളിൽ ശ്രദ്ധിക്കുക—ഇവയെല്ലാം അതിന്റെ ഭാഗമാണ്.",
   "Clear answers and a real person at the other end.": "വ്യക്തമായ മറുപടികളും നിങ്ങളോട് സംസാരിക്കാൻ ഒരാളും.",
@@ -589,7 +589,7 @@ function Home() {
             We believe good work should feel <em>personal.</em>
           </SplitWords>
           <Reveal as="p" delay={0.28}>
-            {t("RK7 is a hands-on team serving our community across construction, event management and tool rentals. We bring clear communication, steady workmanship and a genuine commitment to doing things right.")}
+            {t("RK7 Group of Companies brings together construction, event management and tool rentals. We bring clear communication, steady workmanship and a genuine commitment to doing things right.")}
           </Reveal>
           <Reveal as={MotionLink} className="text-link intro-about-link" to="/about" delay={0.4}>
             Get to know us <ArrowRight size={17} />
@@ -769,7 +769,7 @@ function About() {
   return (
     <>
       <PageHero
-        eyebrow="A little about RK7"
+        eyebrow="About RK7 Group of Companies"
         title={
           <>
             Good work, built

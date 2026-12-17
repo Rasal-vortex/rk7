@@ -51,7 +51,7 @@ test("text and Live greet naturally without listing services", async () => {
   assert.match(source, /Hey, good morning.*Good morning! How can I help you today/);
   assert.match(source, /Follow the greeting rules above/);
   const ui = await readFile(new URL("../src/chatbot/Chatbot.jsx", import.meta.url), "utf8");
-  assert.match(ui, /Hi, I’m the RK7 Assistant\. How can I help you today\?/);
+  assert.match(ui, /Hi, I’m the RK7 Assistant for RK7 Group of Companies\. How can I help you today\?/);
 });
 
 test("text generation keeps the approved fallback order, limits and safe error contract", async () => {

@@ -35,7 +35,7 @@ function DeckCard({ card, index, count, progress }) {
     >
       <div className="service-deck-copy">
         <div className="service-deck-heading">
-          <span className="eyebrow">{card.eyebrow || "RK7 SERVICES"}</span>
+          <span className="eyebrow">{card.eyebrow || "OUR SERVICES"}</span>
           <span className="service-deck-index">0{index + 1}</span>
         </div>
         <h3>{card.title}</h3>
@@ -64,7 +64,7 @@ export default function ScrollServiceDeck({ cards = [] }) {
   return (
     <div className="service-deck-track" ref={trackRef} style={{ height: `${count * 100}svh` }}>
       <div className="service-deck-sticky">
-        <div className="service-deck-stack" aria-label="RK7 services">
+        <div className="service-deck-stack" aria-label="Our services">
           {cards.map((card, index) => (
             <DeckCard key={card.id} card={card} index={index} count={count} progress={scrollYProgress} />
           ))}
